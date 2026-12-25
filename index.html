@@ -198,7 +198,7 @@
     </article>
   </div>
 
-  <footer>实训作业 · Powered by DeepSeek · Key 仅保存在你的浏览器本地</footer>
+  <footer>实训作业 · Powered by DeepSeek V4.1 · Key 仅保存在你的浏览器本地</footer>
 </main>
 
 <!-- 设置弹窗 -->
@@ -210,9 +210,10 @@
       <input class="inp" id="keyInput" type="password" placeholder="sk-..." autocomplete="off" />
       <small>没有 Key？去 <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener">platform.deepseek.com</a> 免费注册创建。Key 只保存在你自己的浏览器里，不会上传到任何其他服务器。</small>
       <label class="lbl">模型</label>
-      <input class="inp" id="modelInput" list="models" placeholder="deepseek-chat" />
-      <datalist id="models"><option value="deepseek-chat"><option value="deepseek-reasoner"></datalist>
-      <small>deepseek-chat 速度快；deepseek-reasoner 会先深度思考，质量更高但更慢。</small>
+      <input class="inp" id="modelInput" list="models" placeholder="deepseek-flash" />
+      <datalist id="models"><option value="deepseek-flash">DeepSeek V4.1 Flash</option><option value="deepseek-v4-pro">DeepSeek V4 Pro</option></datalist>
+      <small><b>deepseek-flash</b> = DeepSeek V4.1（快、便宜，推荐）；<b>deepseek-v4-pro</b> = V4 Pro（更强、更贵）。</small>
+      <label class="toggle" style="margin-top:12px"><input type="checkbox" id="thinkInput" /><span class="sw"></span>写作业时开启深度思考（质量更高，但更慢）</label>
       <label class="lbl">接口地址 <em>一般不用改</em></label>
       <input class="inp" id="baseInput" placeholder="https://api.deepseek.com" />
       <div class="btn-row">
@@ -234,14 +235,17 @@ function toast(msg, ms = 2200){ const t = $('#toast'); t.textContent = msg; t.cl
 const md = text => DOMPurify.sanitize(marked.parse(text || ''));
 
 /* ============ 设置 ============ */
+const LEGACY = ['deepseek-chat', 'deepseek-reasoner', 'deepseek-v4-flash'];
+if (LEGACY.includes(localStorage.getItem('sx_model'))) localStorage.setItem('sx_model', 'deepseek-flash');
 const cfg = () => ({
   key: localStorage.getItem('sx_key') || '',
-  model: localStorage.getItem('sx_model') || 'deepseek-chat',
+  model: localStorage.getItem('sx_model') || 'deepseek-flash',
+  think: localStorage.getItem('sx_think') === '1',
   base: (localStorage.getItem('sx_base') || 'https://api.deepseek.com').replace(/\/+$/, '')
 });
 function openSettings(){
   const c = cfg();
-  $('#keyInput').value = c.key; $('#modelInput').value = c.model; $('#baseInput').value = c.base;
+  $('#keyInput').value = c.key; $('#modelInput').value = c.model; $('#baseInput').value = c.base; $('#thinkInput').checked = c.think;
   $('#setMask').classList.add('show');
 }
 $('#setBtn').onclick = openSettings;
@@ -249,7 +253,8 @@ $('#setCancel').onclick = () => $('#setMask').classList.remove('show');
 $('#setMask').onclick = e => { if (e.target.id === 'setMask') $('#setMask').classList.remove('show'); };
 $('#setSave').onclick = () => {
   localStorage.setItem('sx_key', $('#keyInput').value.trim());
-  localStorage.setItem('sx_model', $('#modelInput').value.trim() || 'deepseek-chat');
+  localStorage.setItem('sx_model', $('#modelInput').value.trim() || 'deepseek-flash');
+  localStorage.setItem('sx_think', $('#thinkInput').checked ? '1' : '0');
   localStorage.setItem('sx_base', $('#baseInput').value.trim() || 'https://api.deepseek.com');
   $('#setMask').classList.remove('show'); toast('✅ 已保存');
 };
@@ -330,8 +335,11 @@ function renderChips(){
 async function callDeepSeek(messages, { stream = false, json = false, onDelta } = {}){
   const c = cfg();
   if (!c.key) { openSettings(); throw new Error('请先点右上角 ⚙️ 填写你的 DeepSeek API Key'); }
-  const body = { model: c.model, messages, stream, temperature: json ? 0.2 : 0.7 };
-  if (json && !/reasoner/i.test(c.model)) body.response_format = { type: 'json_object' };
+  // 分析素材用非思考模式（快）；写作业按设置决定是否深度思考
+  const think = !json && c.think;
+  const body = { model: c.model, messages, stream, thinking: { type: think ? 'enabled' : 'disabled' } };
+  if (!think) body.temperature = json ? 0.2 : 0.7;
+  if (json) body.response_format = { type: 'json_object' };
   let res;
   try {
     res = await fetch(c.base + '/chat/completions', {

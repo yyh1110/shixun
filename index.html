@@ -575,8 +575,12 @@ async function generate(feedback){
       <button class="icon-btn" data-a="redo" title="重新生成">🔄</button>
     </div>
     <div class="caption hidden"></div>
-    <div class="post-body hidden dl-big"><button class="btn btn-ig" style="margin-top:0" data-a="word2">📄 下载 Word 文档（可直接提交）</button></div>
-    <div class="composer hidden"><input placeholder="✍️ 不满意？写下修改意见，例如：总结再写长一点" /><button data-lock>发送</button></div>`);
+    <div class="post-body hidden dl-big"><button class="btn btn-ig" style="margin-top:0" data-a="word2">📄 下载 Word 文档（可直接提交）</button>
+      <button class="btn btn-ghost" style="width:100%;margin-top:8px" data-a="after">💬 成品售后 · 需要修改？继续沟通</button></div>
+    <div class="after-box hidden" style="padding:0 14px 10px"><div class="chips">
+      <span class="chip qk" style="cursor:pointer">字数再多一点</span><span class="chip qk" style="cursor:pointer">语言更口语化</span><span class="chip qk" style="cursor:pointer">更正式规范</span><span class="chip qk" style="cursor:pointer">总结写得更有深度</span><span class="chip qk" style="cursor:pointer">加更多代码/数据</span>
+    </div></div>
+    <div class="composer hidden"><input placeholder="💬 告诉我哪里要改，例如：第三部分再详细一点" /><button data-lock>发送</button></div>`);
 
   const doc = el.querySelector('.doc'), think = el.querySelector('.thinking');
   let text = '', thinking = '', raf = 0;
@@ -596,7 +600,7 @@ async function generate(feedback){
     state.history.push({ role: 'assistant', content: text });
     const words = text.replace(/\s|[#*`>|\-]/g, '').length;
     el.querySelector('.caption').textContent = `✅ 成品文档已完成 · 约 ${words} 字`;
-    ['.actions', '.caption', '.dl-big', '.composer'].forEach(s => el.querySelector(s).classList.remove('hidden'));
+    ['.actions', '.caption', '.dl-big'].forEach(s => el.querySelector(s).classList.remove('hidden'));
     bindActions(el, text);
     toast('🎉 成品文档已完成，可直接下载 Word');
   } catch (e) {
@@ -642,11 +646,18 @@ table{border-collapse:collapse}td,th{border:1px solid #000;padding:4px 6px}pre{b
   const inp = el.querySelector('.composer input'), send = el.querySelector('.composer button');
   const go = () => {
     const v = inp.value.trim(); if (!v || state.busy) return;
-    el.querySelector('.composer').remove();
+    el.querySelector('.composer').remove(); el.querySelector('.after-box').remove(); el.querySelector('[data-a=after]').remove();
     card(`<div class="post-body right"><div class="bubble me">${esc(v)}</div></div>`, true);
     generate(v);
   };
   send.onclick = go;
+  el.querySelector('[data-a=after]').onclick = () => {
+    el.querySelector('.after-box').classList.remove('hidden');
+    el.querySelector('.composer').classList.remove('hidden');
+    el.querySelector('[data-a=after]').classList.add('hidden');
+    inp.focus();
+  };
+  el.querySelectorAll('.qk').forEach(c => c.onclick = () => { inp.value = inp.value ? inp.value + '；' + c.textContent : c.textContent; inp.focus(); });
   inp.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) go(); };
 }
 function download(blob, name){

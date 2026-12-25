@@ -394,6 +394,16 @@ const maskKey = k => k.length > 8 ? k.slice(0, 4) + '****' + k.slice(-4) : '****
 /* ======================== 多 CDN 按需加载器（解决移动端单源慢/失败） ======================== */
 const LIB_CACHE = {};
 const LIBS = {
+  marked: { global: 'marked', urls: [
+    'https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js',
+    'https://fastly.jsdelivr.net/npm/marked@12.0.2/marked.min.js',
+    'https://unpkg.com/marked@12.0.2/marked.min.js'
+  ]},
+  dompurify: { global: 'DOMPurify', urls: [
+    'https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js',
+    'https://fastly.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js',
+    'https://unpkg.com/dompurify@3.1.6/dist/purify.min.js'
+  ]},
   mammoth: { global: 'mammoth', urls: [
     'https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js',
     'https://fastly.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js',
@@ -1094,15 +1104,22 @@ function splitPipeRow(line){
   let l = line.trim();
   if (l.startsWith('|')) l = l.slice(1);
   if (l.endsWith('|') && !l.endsWith('\\|')) l = l.slice(0, -1);
-  const cells = [];
+    const cells = [];
   let cur = '';
   for (let i = 0; i < l.length; i++) {
     if (l[i] === '\\' && l[i + 1] === '|') { cur += '|'; i++; }
-    else if (l[i] === '|') { cells.push(cur.trim()); cur = ''; }
+    else if (l[i] === '|') { cells.push(cleanMdCell(cur)); cur = ''; }
     else cur += l[i];
   }
-  cells.push(cur.trim());
+  cells.push(cleanMdCell(cur));
   return cells;
+}
+function cleanMdCell(s){
+  let t = String(s || '').trim();
+  if (/^`[^`]+`$/.test(t)) t = t.slice(1, -1).trim();
+  if (/^\*\*[^*]+\*\*$/.test(t)) t = t.slice(2, -2).trim();
+  if (t.startsWith('＝')) t = '=' + t.slice(1);
+  return t;
 }
 function mdTableToSheets(text){
   const sheets = [];
@@ -1244,6 +1261,7 @@ async function buildFileBlob(f, forceType){
 async function buildDocxBlob(f){
   const text = f.content || '';
   try {
+    await ensureLib('marked');
     const docxLib = await ensureLib('docx');
     const { Document, Packer, Paragraph, TextRun, HeadingLevel, Table, TableRow, TableCell, WidthType, AlignmentType, BorderStyle, ShadingType } = docxLib;
     const inlineRuns = (tokens, extra = {}) => {
@@ -1350,6 +1368,7 @@ pre{background:#f5f5f5;padding:8px;font-family:Consolas,monospace;font-size:9.5p
 
 /* 2) 真 PDF (.pdf，适配 iOS Safari 画布像素上限) */
 async function buildPdfBlob(f){
+  await Promise.all([ensureLib('marked'), ensureLib('dompurify')]);
   const html2pdf = await ensureLib('html2pdf');
   const html = `<div style="font-family:'PingFang SC','Microsoft YaHei','SimSun',sans-serif;color:#1a1a1a;font-size:13px;line-height:1.75;padding:6px 4px;background:#fff;width:680px">
     <style>
@@ -2019,6 +2038,73 @@ function renderFeedbackBubble(ev){
 }
 
 /* 从历史记录恢复（兼容未完成的记录 + 自动修复旧版损坏的 Excel JSON 记录） */
+function salvageBrokenCommaSplitRow(cells){
+  if (!Array.isArray(cells) || cells.length < 2) return null;
+  const sheets = [];
+  let curName = '工作表1', curRows = [], curRow = null;
+  let paren = 0, parts = [];
+  const stripQ = s => {
+    let v = String(s || '').trim().replace(/\\"/g, '"');
+    if (v.startsWith('"')) v = v.slice(1);
+    if (v.endsWith('"')) v = v.slice(0, -1);
+    return v;
+  };
+  const pushCell = raw => {
+    let v = stripQ(raw);
+    if (v.startsWith('＝')) v = '=' + v.slice(1);
+    curRow.push(v);
+  };
+  for (let i = 0; i < cells.length; i++) {
+    let tk = String(cells[i] ?? '').trim();
+    const nm = tk.match(/"name"\s*:\s*"([^"]+)/);
+    if (nm && !curRow) {
+      if (curRows.length) { sheets.push({ name: curName, rows: curRows }); curRows = []; }
+      curName = nm[1];
+      continue;
+    }
+    const rStart = tk.match(/^(?:"?rows"?\s*:\s*)?\[\[(.*)$/);
+    if (rStart && !curRow) { tk = '[' + rStart[1]; }
+    if (!curRow) {
+      if (tk.startsWith('[')) { curRow = []; tk = tk.slice(1); }
+      else continue;
+    }
+    parts.push(tk);
+    for (const ch of tk) { if (ch === '(') paren++; else if (ch === ')' && paren > 0) paren--; }
+    if (paren > 0) continue;
+
+    let joined = parts[0];
+    if (parts.length > 1) {
+      joined = parts.map((p, idx) => {
+        let s = p.trim().replace(/\\"/g, '"');
+        if (idx === 0) return s.replace(/^"/, '');
+        if (idx === parts.length - 1) {
+          const m = s.match(/^([^")]+)"?(\)+[\]\}]*.*)$/);
+          return m ? `"${m[1]}"${m[2]}` : s;
+        }
+        s = stripQ(s);
+        return (/^-?\d+(\.\d+)?$/.test(s) || /^[A-Z]+\d+(:[A-Z]+\d+)?$/i.test(s) || /^=/.test(s)) ? s : `"${s}"`;
+      }).join(',');
+    }
+    parts = []; paren = 0;
+
+    const endMatch = joined.match(/^(.*?)(\]+(?:\s*\}[\]\}]*)?)$/);
+    if (endMatch) {
+      const val = endMatch[1];
+      if (val !== '' || curRow.length > 0) pushCell(val);
+      if (curRow.length) curRows.push(curRow);
+      curRow = null;
+      if (endMatch[2].includes(']]') || endMatch[2].includes('}')) {
+        if (curRows.length) { sheets.push({ name: curName, rows: curRows }); curRows = []; }
+      }
+    } else {
+      pushCell(joined);
+    }
+  }
+  if (curRow?.length) curRows.push(curRow);
+  if (curRows.length) sheets.push({ name: curName, rows: curRows });
+  return sheets.length && sheets.some(s => s.rows.length > 1) ? sheets : null;
+}
+
 function healSessionRecord(rec){
   if (!rec || !Array.isArray(rec.events)) return false;
   let changed = false;
@@ -2031,9 +2117,9 @@ function healSessionRecord(rec){
       /^\s*[\{\[]/.test(String(f.sheets[0].rows[0]?.[0] || ''))
     );
     if (!hasBrokenExcel) return;
-    // 优先用 saved assistant 原文重新解析
+    // 1) 优先用 saved assistant 原文（仅当它不是已损坏的单行数组时）
     const rawMsg = assistantMsgs[idx] || assistantMsgs[assistantMsgs.length - 1];
-    if (rawMsg) {
+    if (rawMsg && !rawMsg.content.includes('\\"sheets\\"')) {
       const prevPlan = state.deliverablePlan;
       state.deliverablePlan = rec.deliverablePlan || [];
       const fixedFiles = parseDeliverables(rawMsg.content);
@@ -2044,12 +2130,12 @@ function healSessionRecord(rec){
         return;
       }
     }
-    // 次选：从单行被逗号拆分的单元格中抢救
+    // 2) 从旧版按逗号拆碎的单元格数组恢复多行多表
     ev.files = files.map(f => {
       if (f.type !== 'excel') return f;
       const r0 = f.sheets?.[0]?.rows?.[0];
       if (f.sheets?.length === 1 && f.sheets[0].rows?.length === 1 && Array.isArray(r0)) {
-        const salvaged = salvageExcelJSON(r0.join(','));
+        const salvaged = salvageExcelJSON(r0.join(',')) || salvageBrokenCommaSplitRow(r0);
         if (salvaged) { changed = true; return { ...f, sheets: salvaged }; }
       }
       return f;

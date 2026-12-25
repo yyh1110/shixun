@@ -3,78 +3,102 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>实训作业 · AI 助教</title>
-<meta name="description" content="交作业要求和素材，AI 直接创作并交付符合要求、可直接提交的实训作业文档" />
+<title>实训作业 · 成品直出</title>
+<meta name="description" content="提交作业要求和素材，自动识别文档格式，直接交付 Word / PDF / Excel / PPT / 代码成品文档，支持 API Key 账号记录与成品售后修改" />
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📸</text></svg>" />
 <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js" defer></script>
 <style>
   :root{
     --ig: linear-gradient(45deg,#f09433 0%,#e6683c 25%,#dc2743 50%,#cc2366 75%,#bc1888 100%);
-    --bg:#fafafa; --card:#fff; --line:#dbdbdb; --text:#262626; --sub:#8e8e8e; --blue:#0095f6;
+    --bg:#fafafa; --card:#fff; --line:#dbdbdb; --text:#262626; --sub:#8e8e8e; --blue:#0095f6; --red:#ed4956;
   }
   *{box-sizing:border-box;margin:0;padding:0}
-  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);font-size:14px;line-height:1.5;padding-bottom:60px}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);font-size:14px;line-height:1.5;padding-bottom:64px}
   button{font:inherit;cursor:pointer;border:none;background:none;color:inherit}
-  textarea,input{font:inherit;color:inherit}
+  textarea,input,select{font:inherit;color:inherit}
 
   /* nav */
-  .nav{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
-  .nav-in{max-width:620px;margin:0 auto;height:60px;display:flex;align-items:center;justify-content:space-between;padding:0 16px}
-  .logo{font-size:24px;font-weight:800;letter-spacing:1px;background:var(--ig);-webkit-background-clip:text;background-clip:text;color:transparent}
-  .logo small{font-size:12px;font-weight:500;color:var(--sub);-webkit-text-fill-color:var(--sub);margin-left:6px;letter-spacing:0}
-  .icon-btn{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-size:22px;transition:.15s}
+  .nav{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.94);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+  .nav-in{max-width:640px;margin:0 auto;height:60px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;gap:8px}
+  .logo{font-size:22px;font-weight:800;letter-spacing:.5px;background:var(--ig);-webkit-background-clip:text;background-clip:text;color:transparent;cursor:pointer;white-space:nowrap}
+  .logo small{font-size:11px;font-weight:600;color:var(--sub);-webkit-text-fill-color:var(--sub);margin-left:5px}
+  .nav-r{display:flex;align-items:center;gap:6px}
+  .icon-btn{position:relative;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-size:20px;transition:.15s}
   .icon-btn:hover{background:#efefef}
+  .badge{position:absolute;top:2px;right:1px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--red);color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center}
+  .acct-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 5px;border-radius:999px;border:1px solid var(--line);background:#fff;font-size:12px;font-weight:600;transition:.15s;max-width:136px}
+  .acct-pill:hover{border-color:#b5b5b5;background:#fafafa}
+  .acct-dot{width:24px;height:24px;border-radius:50%;background:var(--ig);color:#fff;display:grid;place-items:center;font-size:12px;flex:none}
+  .acct-pill.off .acct-dot{background:#dbdbdb;color:#666}
+  .acct-pill span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
-  main{max-width:620px;margin:0 auto;padding:0 12px}
+  main{max-width:640px;margin:0 auto;padding:0 12px}
 
   /* stories */
-  .stories{display:flex;gap:16px;overflow-x:auto;padding:18px 6px 14px;margin:14px 0;background:var(--card);border:1px solid var(--line);border-radius:12px;scrollbar-width:none;justify-content:space-around}
-  .story{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:64px;font-size:12px;color:var(--sub)}
-  .ring{width:62px;height:62px;border-radius:50%;padding:3px;background:#dbdbdb;transition:.3s}
-  .ring>div{width:100%;height:100%;border-radius:50%;background:#fff;border:3px solid #fff;display:grid;place-items:center;font-size:24px;background:#fafafa}
+  .stories{display:flex;gap:12px;overflow-x:auto;padding:16px 8px 12px;margin:14px 0;background:var(--card);border:1px solid var(--line);border-radius:14px;scrollbar-width:none;justify-content:space-around}
+  .story{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:66px;font-size:12px;color:var(--sub)}
+  .ring{width:58px;height:58px;border-radius:50%;padding:3px;background:#dbdbdb;transition:.3s}
+  .ring>div{width:100%;height:100%;border-radius:50%;background:#fafafa;border:3px solid #fff;display:grid;place-items:center;font-size:22px}
   .story.active .ring{background:var(--ig);animation:pulse 1.6s infinite}
   .story.done .ring{background:var(--ig)}
   .story.active,.story.done{color:var(--text);font-weight:600}
   @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
 
+  /* session banner (when viewing/continuing a job) */
+  .job-bar{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .job-bar-l{min-width:0}
+  .job-bar-l b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .job-bar-l span{font-size:12px;color:var(--sub)}
+  .job-bar-r{display:flex;gap:6px;flex:none}
+  .mini-btn{padding:6px 10px;border-radius:8px;background:#efefef;font-size:12px;font-weight:600;transition:.15s}
+  .mini-btn:hover{background:#e2e2e2}
+
   /* post card */
-  .post{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:16px;overflow:hidden;animation:up .35s ease}
-  @keyframes up{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
-  .post-head{display:flex;align-items:center;gap:10px;padding:12px 14px}
-  .avatar{width:36px;height:36px;border-radius:50%;padding:2px;background:var(--ig);flex:none}
-  .avatar>div{width:100%;height:100%;border-radius:50%;background:#fff;border:2px solid #fff;display:grid;place-items:center;font-size:16px}
+  .post{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:16px;overflow:hidden;animation:up .3s ease}
+  @keyframes up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  .post-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;gap:10px}
+  .post-head-l{display:flex;align-items:center;gap:10px;min-width:0}
+  .avatar{width:34px;height:34px;border-radius:50%;padding:2px;background:var(--ig);flex:none}
+  .avatar>div{width:100%;height:100%;border-radius:50%;background:#fff;border:2px solid #fff;display:grid;place-items:center;font-size:15px}
   .avatar.me{background:#dbdbdb}
-  .who{font-weight:600;font-size:14px}
+  .who{font-weight:600;font-size:14px;min-width:0}
   .who span{display:block;font-weight:400;font-size:12px;color:var(--sub)}
   .post-body{padding:0 14px 14px}
-  .hero{background:var(--ig);color:#fff;padding:28px 22px;text-align:center}
-  .hero h1{font-size:22px;margin-bottom:8px}
-  .hero p{opacity:.95;font-size:14px}
-  .tips{list-style:none;padding:14px 16px;display:grid;gap:10px}
-  .tips li{display:flex;gap:10px;align-items:flex-start}
-  .tips b{flex:none;width:22px;height:22px;border-radius:50%;background:var(--ig);color:#fff;font-size:12px;display:grid;place-items:center}
+
+  .hero{background:var(--ig);color:#fff;padding:24px 20px;text-align:center}
+  .hero h1{font-size:21px;margin-bottom:6px;letter-spacing:.3px}
+  .hero p{opacity:.95;font-size:13.5px}
+  .fmt-strip{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;margin-top:12px}
+  .fmt-pill{background:rgba(255,255,255,.22);backdrop-filter:blur(4px);color:#fff;font-size:11.5px;font-weight:600;padding:3px 10px;border-radius:999px}
 
   label.lbl{display:block;font-weight:600;margin:14px 0 6px}
   label.lbl em{font-style:normal;font-weight:400;color:var(--sub);font-size:12px;margin-left:6px}
   textarea.inp,input.inp{width:100%;border:1px solid var(--line);border-radius:10px;background:#fafafa;padding:10px 12px;resize:vertical;outline:none;transition:.15s}
   textarea.inp:focus,input.inp:focus{border-color:#a8a8a8;background:#fff}
-  .drop{margin-top:8px;border:2px dashed var(--line);border-radius:10px;padding:14px;text-align:center;color:var(--sub);cursor:pointer;transition:.15s;font-size:13px}
+  .drop{margin-top:8px;border:1.5px dashed var(--line);border-radius:10px;padding:12px;text-align:center;color:var(--sub);cursor:pointer;transition:.15s;font-size:12.5px}
   .drop:hover,.drop.over{border-color:#dc2743;color:#dc2743;background:#fff5f7}
   .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-  .chip{display:inline-flex;align-items:center;gap:6px;background:#efefef;border-radius:999px;padding:4px 10px;font-size:12px;max-width:100%}
-  .chip.ai{background:#fff0f5;color:#cc2366}
+  .chip{display:inline-flex;align-items:center;gap:5px;background:#efefef;border-radius:999px;padding:4px 10px;font-size:12px;max-width:100%}
+  .chip.qk{cursor:pointer;transition:.15s;background:#f5f5f5;border:1px solid #e6e6e6}
+  .chip.qk:hover{background:#fff0f5;border-color:#f3b5c8;color:#cc2366}
   .chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:220px}
   .chip button{color:var(--sub);font-size:14px;line-height:1}
 
-  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 18px;border-radius:10px;font-weight:600;transition:.15s}
-  .btn-ig{background:var(--ig);color:#fff;width:100%;margin-top:16px;padding:12px;font-size:15px;box-shadow:0 4px 14px rgba(220,39,67,.25)}
-  .btn-ig:hover{filter:brightness(1.07)}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 16px;border-radius:10px;font-weight:600;transition:.15s}
+  .btn-ig{background:var(--ig);color:#fff;width:100%;margin-top:14px;padding:12px;font-size:15px;box-shadow:0 4px 14px rgba(220,39,67,.22)}
+  .btn-ig:hover{filter:brightness(1.06)}
   .btn-ig:disabled{opacity:.5;cursor:not-allowed}
   .btn-blue{background:var(--blue);color:#fff}
+  .btn-blue:hover{filter:brightness(1.06)}
   .btn-ghost{background:#efefef}
+  .btn-ghost:hover{background:#e5e5e5}
   .btn-row{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
   .btn-row .btn{flex:1}
 
@@ -86,210 +110,557 @@
   .tag.user{background:#e8f4ff;color:#0074cc}
   .tag.ai{background:#fff0f5;color:#cc2366}
   .miss p{color:var(--sub);font-size:13px;margin:4px 0 8px}
-  .miss textarea{min-height:60px}
+  .miss textarea{min-height:58px}
   .toggle{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;cursor:pointer;user-select:none}
   .toggle input{display:none}
   .sw{width:36px;height:20px;border-radius:999px;background:#dbdbdb;position:relative;transition:.2s;flex:none}
   .sw::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
   .toggle input:checked+.sw{background:linear-gradient(45deg,#dc2743,#bc1888)}
   .toggle input:checked+.sw::after{left:18px}
-  .miss.gen textarea,.miss.gen .mini-up{opacity:.4;pointer-events:none}
+  .miss.gen textarea,.miss.gen .mini-up{opacity:.38;pointer-events:none}
   .mini-up{font-size:12px;color:var(--blue);font-weight:600;margin-top:6px;display:inline-block;cursor:pointer}
 
-  .bubble{background:#efefef;border-radius:18px;padding:10px 14px;display:inline-block;max-width:100%;white-space:pre-wrap;word-break:break-word}
-  .bubble.me{background:var(--blue);color:#fff}
-  .right{text-align:right}
+  /* chat bubble (after-sales feedback) */
+  .fb-row{display:flex;justify-content:flex-end;margin-bottom:14px;animation:up .25s ease}
+  .bubble{background:var(--blue);color:#fff;border-radius:18px 18px 4px 18px;padding:10px 14px;max-width:86%;white-space:pre-wrap;word-break:break-word;font-size:14px;box-shadow:0 2px 8px rgba(0,149,246,.18)}
+  .bubble small{display:block;font-size:11px;opacity:.82;margin-top:4px}
 
-  /* output */
-  .doc{padding:4px 18px 18px;word-break:break-word}
-  .doc h1{font-size:22px;margin:16px 0 10px}
-  .doc h2{font-size:18px;margin:18px 0 8px;padding-left:10px;border-left:4px solid #dc2743}
-  .doc h3{font-size:16px;margin:14px 0 6px}
-  .doc p{margin:8px 0}
-  .doc ul,.doc ol{padding-left:22px;margin:8px 0}
-  .doc table{border-collapse:collapse;width:100%;margin:10px 0;font-size:13px;display:block;overflow-x:auto}
+  /* deliverable shelf */
+  .ver-badge{font-size:11px;font-weight:700;padding:2px 9px;border-radius:999px;background:#fff0f5;color:#cc2366}
+  .file-list{display:grid;gap:10px;padding:0 14px 12px}
+  .file-item{border:1px solid #e8e8e8;border-radius:12px;overflow:hidden;background:#fff;transition:.15s}
+  .file-item:hover{border-color:#d4d4d4}
+  .file-row{display:flex;align-items:center;gap:12px;padding:12px}
+  .f-icon{width:42px;height:42px;border-radius:11px;display:grid;place-items:center;font-weight:800;font-size:11px;color:#fff;flex:none;letter-spacing:.3px}
+  .f-icon.word{background:linear-gradient(135deg,#2b579a,#4a7fd4)}
+  .f-icon.pdf{background:linear-gradient(135deg,#d93025,#f2655b)}
+  .f-icon.excel{background:linear-gradient(135deg,#1d6f42,#2ea363)}
+  .f-icon.ppt{background:linear-gradient(135deg,#d24726,#f07d42)}
+  .f-icon.code{background:linear-gradient(135deg,#333,#5c5c5c)}
+  .f-icon.csv{background:linear-gradient(135deg,#0f766e,#14b8a6)}
+  .f-icon.text{background:linear-gradient(135deg,#6366f1,#8b5cf6)}
+  .f-info{flex:1;min-width:0}
+  .f-name{font-weight:700;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .f-meta{font-size:12px;color:var(--sub);margin-top:2px}
+  .f-acts{display:flex;gap:6px;flex:none}
+  .f-btn{padding:6px 11px;border-radius:8px;font-size:12px;font-weight:600;background:#f2f2f2;transition:.15s}
+  .f-btn:hover{background:#e5e5e5}
+  .f-btn.dl{background:#262626;color:#fff}
+  .f-btn.dl:hover{background:#000}
+  .f-btn:disabled{opacity:.5;cursor:wait}
+
+  /* preview area inside file item */
+  .f-preview{border-top:1px solid #efefef;background:#fafafa;max-height:460px;overflow:auto;padding:14px}
+  .pv-bar{display:flex;justify-content:flex-end;gap:6px;margin-bottom:10px}
+  .doc{background:#fff;border:1px solid #ececec;border-radius:8px;padding:18px;word-break:break-word;font-size:13.5px}
+  .doc h1{font-size:19px;margin:4px 0 12px;text-align:center}
+  .doc h2{font-size:15.5px;margin:16px 0 8px;padding-left:8px;border-left:3px solid #dc2743}
+  .doc h3{font-size:14px;margin:12px 0 6px}
+  .doc p{margin:7px 0}
+  .doc ul,.doc ol{padding-left:20px;margin:7px 0}
+  .doc table{border-collapse:collapse;width:100%;margin:10px 0;font-size:12.5px;display:block;overflow-x:auto}
   .doc th,.doc td{border:1px solid var(--line);padding:6px 8px;text-align:left}
-  .doc th{background:#fafafa}
-  .doc pre{background:#1e1e1e;color:#eee;padding:12px;border-radius:10px;overflow-x:auto;font-size:12.5px;margin:10px 0}
+  .doc th{background:#f5f5f5}
+  .doc pre{background:#1e1e1e;color:#eee;padding:12px;border-radius:8px;overflow-x:auto;font-size:12px;margin:8px 0}
   .doc code{font-family:ui-monospace,Menlo,Consolas,monospace}
   .doc :not(pre)>code{background:#f3f3f3;padding:1px 5px;border-radius:4px;color:#c7254e}
-  .doc blockquote{border-left:3px solid var(--line);padding-left:12px;color:#555;margin:10px 0}
-  .actions{display:flex;align-items:center;gap:4px;padding:6px 8px;border-top:1px solid #efefef}
-  .actions .icon-btn{font-size:22px}
-  .actions .sp{flex:1}
-  .heart.on{animation:pop .4s}
-  @keyframes pop{50%{transform:scale(1.35)}}
-  .caption{padding:0 14px 12px;font-size:13px;color:var(--sub)}
-  .thinking{font-size:12px;color:var(--sub);background:#fafafa;border-radius:10px;padding:8px 10px;margin:0 14px 10px;max-height:120px;overflow:auto;white-space:pre-wrap;display:none}
+  .doc blockquote{border-left:3px solid var(--line);padding-left:10px;color:#555;margin:8px 0}
 
-  .loader{display:flex;gap:10px;align-items:center;padding:14px;color:var(--sub)}
-  .dots span{display:inline-block;width:7px;height:7px;border-radius:50%;background:#dc2743;margin:0 2px;animation:b 1.2s infinite}
-  .dots span:nth-child(2){animation-delay:.15s;background:#cc2366}
-  .dots span:nth-child(3){animation-delay:.3s;background:#bc1888}
-  @keyframes b{0%,80%,100%{transform:scale(.5);opacity:.5}40%{transform:scale(1);opacity:1}}
+  /* excel preview */
+  .xl-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+  .xl-tab{padding:4px 10px;border-radius:6px;font-size:12px;font-weight:600;background:#eaeaea;color:#555}
+  .xl-tab.on{background:#1d6f42;color:#fff}
+  .xl-wrap{overflow:auto;background:#fff;border:1px solid #e0e0e0;border-radius:8px}
+  .xl-tbl{border-collapse:collapse;width:100%;font-size:12.5px}
+  .xl-tbl th,.xl-tbl td{border:1px solid #e5e5e5;padding:6px 10px;white-space:nowrap}
+  .xl-tbl tr:first-child th,.xl-tbl tr:first-child td{background:#f0f7f3;font-weight:700;color:#1d6f42}
 
-  /* refine composer */
-  .composer{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:999px;padding:6px 6px 6px 16px;background:#fff;margin:0 14px 14px}
-  .composer input{flex:1;border:none;outline:none;background:none;padding:6px 0}
-  .composer button{color:var(--blue);font-weight:700;padding:6px 12px}
+  /* ppt preview */
+  .ppt-deck{display:grid;gap:10px}
+  .slide-card{background:#fff;border:1px solid #e3e3e3;border-radius:10px;padding:16px 18px;position:relative;border-top:4px solid #dc2743}
+  .slide-card.cover{background:linear-gradient(135deg,#1f2937,#374151);color:#fff;border-top-color:#f09433;text-align:center;padding:28px 20px}
+  .slide-card.section{background:linear-gradient(135deg,#dc2743,#bc1888);color:#fff;border-top:none;text-align:center;padding:24px 20px}
+  .slide-num{position:absolute;top:8px;right:12px;font-size:11px;opacity:.6}
+  .slide-card h4{font-size:16px;margin-bottom:8px}
+  .slide-card ul{padding-left:18px;font-size:13px;display:grid;gap:4px}
+  .slide-notes{margin-top:8px;padding-top:8px;border-top:1px dashed #e5e5e5;font-size:11.5px;color:var(--sub)}
+
+  /* code preview */
+  .code-pre{background:#1e1e1e;color:#eee;padding:14px;border-radius:8px;overflow:auto;font-size:12px;font-family:ui-monospace,Menlo,Consolas,monospace;white-space:pre;max-height:360px}
+  .html-frame{width:100%;height:340px;border:1px solid var(--line);border-radius:8px;background:#fff}
+
+  /* clean loading card (no process text!) */
+  .making{padding:26px 18px;text-align:center}
+  .making-ring{width:46px;height:46px;border-radius:50%;margin:0 auto 12px;padding:3px;background:var(--ig);animation:spin 1.1s linear infinite}
+  .making-ring>div{width:100%;height:100%;border-radius:50%;background:#fff}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .making h3{font-size:15px;margin-bottom:4px}
+  .making p{font-size:12.5px;color:var(--sub)}
+
+  /* after-sales composer */
+  .after-panel{border-top:1px solid #efefef;padding:12px 14px 14px;background:#fcfcfc}
+  .composer{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:999px;padding:5px 6px 5px 14px;background:#fff;margin-top:10px}
+  .composer input{flex:1;border:none;outline:none;background:none;padding:6px 0;font-size:13.5px}
+  .composer button.send{color:var(--blue);font-weight:700;padding:6px 12px}
   .composer button:disabled{opacity:.4}
 
-  /* modal */
-  .mask{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+  /* modal & drawer */
+  .mask{position:fixed;inset:0;background:rgba(0,0,0,.52);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
   .mask.show{display:flex}
-  .modal{background:#fff;border-radius:14px;width:100%;max-width:420px;overflow:hidden;animation:up .25s}
-  .modal-h{text-align:center;font-weight:700;padding:14px;border-bottom:1px solid var(--line)}
-  .modal-b{padding:4px 18px 18px}
-  .modal-b small{color:var(--sub);display:block;margin-top:6px;font-size:12px}
+  .modal{background:#fff;border-radius:16px;width:100%;max-width:440px;max-height:88vh;display:flex;flex-direction:column;overflow:hidden;animation:up .22s}
+  .modal-h{display:flex;align-items:center;justify-content:space-between;font-weight:700;padding:14px 16px;border-bottom:1px solid var(--line)}
+  .modal-h button{font-size:18px;color:var(--sub);padding:2px 6px}
+  .modal-b{padding:8px 18px 18px;overflow:auto}
+  .modal-b small{color:var(--sub);display:block;margin-top:5px;font-size:12px;line-height:1.45}
   .modal-b a{color:var(--blue);text-decoration:none}
 
-  .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);background:#262626;color:#fff;padding:10px 18px;border-radius:10px;font-size:13px;opacity:0;transition:.25s;z-index:60;pointer-events:none;max-width:90vw}
+  /* drawer for history */
+  .drawer-mask{position:fixed;inset:0;background:rgba(0,0,0,.48);display:none;justify-content:flex-end;z-index:50}
+  .drawer-mask.show{display:flex}
+  .drawer{background:#fff;width:100%;max-width:390px;height:100%;display:flex;flex-direction:column;animation:slideIn .22s ease}
+  @keyframes slideIn{from{transform:translateX(100%)}to{transform:none}}
+  .drawer-h{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--line)}
+  .drawer-h h3{font-size:15px}
+  .drawer-sub{padding:10px 16px;background:#fafafa;border-bottom:1px solid #efefef;font-size:12px;color:var(--sub);display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .drawer-list{flex:1;overflow:auto;padding:10px 12px;display:grid;gap:8px;align-content:start}
+  .hist-item{border:1px solid #ececec;border-radius:12px;padding:11px 12px;cursor:pointer;transition:.15s;background:#fff;position:relative}
+  .hist-item:hover{border-color:#d0d0d0;background:#fafafa}
+  .hist-item.active{border-color:#dc2743;background:#fff8fa}
+  .hist-t{font-weight:700;font-size:13.5px;padding-right:24px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hist-m{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;font-size:11.5px;color:var(--sub)}
+  .hist-tag{background:#efefef;color:#444;padding:1px 7px;border-radius:6px;font-weight:600;font-size:10.5px}
+  .hist-del{position:absolute;top:10px;right:10px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;color:#aaa;font-size:13px}
+  .hist-del:hover{background:#fee2e2;color:var(--red)}
+  .drawer-f{padding:10px 12px;border-top:1px solid var(--line);display:flex;gap:8px}
+  .drawer-f .btn{flex:1;padding:8px 10px;font-size:12.5px}
+  .empty{text-align:center;color:var(--sub);padding:48px 16px;font-size:13px}
+
+  /* saved account list */
+  .acct-list{display:grid;gap:8px;margin-top:10px}
+  .acct-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;border:1px solid #eaeaea;border-radius:10px;background:#fafafa}
+  .acct-row.cur{border-color:#dc2743;background:#fff6f8}
+  .acct-row-l{min-width:0}
+  .acct-row-l b{display:block;font-size:13px}
+  .acct-row-l span{font-size:11.5px;color:var(--sub)}
+  .acct-row-r{display:flex;gap:4px;flex:none}
+  details.adv{margin-top:14px;border-top:1px solid #efefef;padding-top:10px}
+  details.adv summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--sub);user-select:none}
+
+  .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(18px);background:#262626;color:#fff;padding:10px 18px;border-radius:10px;font-size:13px;opacity:0;transition:.22s;z-index:80;pointer-events:none;max-width:92vw}
   .toast.show{opacity:1;transform:translateX(-50%)}
-  .err{color:#ed4956;font-size:13px;padding:0 14px 14px}
-  footer{text-align:center;color:#c7c7c7;font-size:12px;margin:24px 0}
+  .err{color:var(--red);font-size:13px;padding:14px}
+  footer{text-align:center;color:#bbb;font-size:12px;margin:24px 0}
   .hidden{display:none!important}
 </style>
 </head>
 <body>
 
 <nav class="nav"><div class="nav-in">
-  <div class="logo">实训作业<small>AI 助教</small></div>
-  <div style="display:flex;gap:4px">
-    <button class="icon-btn" id="resetBtn" title="新作业">＋</button>
-    <button class="icon-btn" id="setBtn" title="设置 API Key">⚙️</button>
+  <div class="logo" id="logoBtn">实训作业<small>成品直出</small></div>
+  <div class="nav-r">
+    <button class="icon-btn" id="histBtn" title="历史成品与售后记录">🕘<span class="badge hidden" id="histCount">0</span></button>
+    <button class="icon-btn" id="newBtn" title="新作业">＋</button>
+    <button class="acct-pill off" id="acctBtn" title="API Key 账号与设置">
+      <div class="acct-dot">🔑</div><span id="acctLabel">登录</span>
+    </button>
   </div>
 </div></nav>
 
 <main>
-  <!-- 进度 stories -->
   <section class="stories" id="stories"></section>
-
-  <div id="feed">
-    <!-- 第一张卡：提示 + 提交要求和素材 -->
-    <article class="post" id="startCard">
-      <div class="post-head">
-        <div class="avatar"><div>🤖</div></div>
-        <div class="who">AI 助教<span>实训作业 · 刚刚</span></div>
-      </div>
-      <div class="hero">
-        <h1>📚 交素材，直接拿成品</h1>
-        <p>给我<b>作业要求</b>和<b>素材</b>，我直接交付<b>可提交的完整文档</b></p>
-      </div>
-      <ul class="tips">
-        <li><b>1</b><div>粘贴或上传<strong>作业要求</strong>（老师发的任务书、实训指导书等）</div></li>
-        <li><b>2</b><div>提交你<strong>已有的素材</strong>（实验数据、截图说明、资料、代码…）</div></li>
-        <li><b>3</b><div>还缺素材会提醒你<strong>继续交</strong>，没有就由我<strong>直接创作补齐</strong></div></li>
-        <li><b>4</b><div>直接交付<strong>符合要求的成品文档</strong>，一键下载 Word 就能交</div></li>
-      </ul>
-      <div class="post-body">
-        <label class="lbl">📝 作业要求 <em>必填</em></label>
-        <textarea class="inp" id="reqInput" rows="5" placeholder="例：《Web 前端开发》实训报告，要求做一个个人博客网站，报告包含：实训目的、需求分析、设计、实现过程（附关键代码）、测试、总结，不少于 3000 字……"></textarea>
-        <div class="drop" data-target="req">📎 点击或拖拽上传作业要求文件（txt / md / docx / pdf）</div>
-        <input type="file" id="reqFile" class="hidden" multiple accept=".txt,.md,.docx,.pdf,.csv,.json,.html,.js,.py,.java,.c,.cpp,.sql" />
-
-        <label class="lbl">🗂️ 已有素材 <em>可选，没有也可以</em></label>
-        <textarea class="inp" id="matInput" rows="4" placeholder="把你已有的素材粘贴在这里，比如实验数据、过程记录、参考资料、代码片段……"></textarea>
-        <div class="drop" data-target="mat">📎 点击或拖拽上传素材文件（可多选）</div>
-        <input type="file" id="matFile" class="hidden" multiple />
-        <div class="chips" id="matChips"></div>
-
-        <button class="btn btn-ig" id="startBtn">✨ 开始分析</button>
-      </div>
-    </article>
-  </div>
-
-  <footer>实训作业 · Powered by DeepSeek V4.1 · Key 仅保存在你的浏览器本地</footer>
+  <div id="jobBarWrap"></div>
+  <div id="feed"></div>
+  <footer>实训作业 · DeepSeek V4.1 · 一个 API Key 即一个独立账号，记录保存于本机浏览器</footer>
 </main>
 
-<!-- 设置弹窗 -->
-<div class="mask" id="setMask">
+<!-- 账号 & 设置弹窗 -->
+<div class="mask" id="acctMask">
   <div class="modal">
-    <div class="modal-h">⚙️ DeepSeek 设置</div>
+    <div class="modal-h"><span>🔑 API Key 账号登录</span><button id="acctClose">✕</button></div>
     <div class="modal-b">
-      <label class="lbl">API Key</label>
+      <small style="margin-top:8px">一个 DeepSeek API Key 就是一个独立账号，自动保存该账号的全部作业与售后聊天记录。</small>
+      <label class="lbl">DeepSeek API Key</label>
       <input class="inp" id="keyInput" type="password" placeholder="sk-..." autocomplete="off" />
-      <small>没有 Key？去 <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener">platform.deepseek.com</a> 免费注册创建。Key 只保存在你自己的浏览器里，不会上传到任何其他服务器。</small>
-      <label class="lbl">模型</label>
-      <input class="inp" id="modelInput" list="models" placeholder="deepseek-flash" />
-      <datalist id="models"><option value="deepseek-flash">DeepSeek V4.1 Flash</option><option value="deepseek-v4-pro">DeepSeek V4 Pro</option></datalist>
-      <small><b>deepseek-flash</b> = DeepSeek V4.1（快、便宜，推荐）；<b>deepseek-v4-pro</b> = V4 Pro（更强、更贵）。</small>
-      <label class="toggle" style="margin-top:12px"><input type="checkbox" id="thinkInput" /><span class="sw"></span>写作业时开启深度思考（质量更高，但更慢）</label>
-      <label class="lbl">接口地址 <em>一般不用改</em></label>
-      <input class="inp" id="baseInput" placeholder="https://api.deepseek.com" />
+      <small>没有 Key？去 <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener">platform.deepseek.com</a> 创建。Key 仅存本机浏览器。</small>
+      <label class="lbl">账号备注名 <em>可选，方便区分账号</em></label>
+      <input class="inp" id="nickInput" placeholder="例如：我的账号" maxlength="20" />
       <div class="btn-row">
-        <button class="btn btn-ghost" id="setCancel">取消</button>
-        <button class="btn btn-blue" id="setSave">保存</button>
+        <button class="btn btn-ig" style="margin-top:0" id="acctSave">登录 / 保存账号</button>
       </div>
+
+      <div id="savedAcctsWrap" class="hidden">
+        <label class="lbl">已登录过的账号 <em>点击切换</em></label>
+        <div class="acct-list" id="savedAccts"></div>
+      </div>
+
+      <details class="adv">
+        <summary>⚙️ 高级模型设置</summary>
+        <label class="lbl">模型</label>
+        <input class="inp" id="modelInput" list="models" placeholder="deepseek-flash" />
+        <datalist id="models"><option value="deepseek-flash">DeepSeek V4.1 Flash</option><option value="deepseek-v4-pro">DeepSeek V4 Pro</option></datalist>
+        <small><b>deepseek-flash</b> = V4.1（快、推荐）；<b>deepseek-v4-pro</b> = V4 Pro（更强）。</small>
+        <label class="toggle" style="margin-top:10px"><input type="checkbox" id="thinkInput" /><span class="sw"></span>后台深度思考（质量更高，不展示思考过程）</label>
+        <label class="lbl">接口地址 <em>一般不用改</em></label>
+        <input class="inp" id="baseInput" placeholder="https://api.deepseek.com" />
+      </details>
     </div>
+  </div>
+</div>
+
+<!-- 历史记录抽屉 -->
+<div class="drawer-mask" id="histMask">
+  <div class="drawer">
+    <div class="drawer-h">
+      <h3>🕘 账号历史记录</h3>
+      <button id="histClose" style="font-size:18px;color:var(--sub);padding:4px 8px">✕</button>
+    </div>
+    <div class="drawer-sub">
+      <span id="histAcctInfo">未登录账号</span>
+      <button class="mini-btn" id="histNewBtn">＋ 新作业</button>
+    </div>
+    <div class="drawer-list" id="histList"></div>
+    <div class="drawer-f">
+      <button class="btn btn-ghost" id="exportBtn">📤 导出备份</button>
+      <button class="btn btn-ghost" id="importBtn">📥 导入备份</button>
+      <input type="file" id="importFile" class="hidden" accept=".json" />
+    </div>
+  </div>
+</div>
+
+<!-- 查看原要求弹窗 -->
+<div class="mask" id="reqMask">
+  <div class="modal">
+    <div class="modal-h"><span>📋 作业要求与素材</span><button id="reqClose">✕</button></div>
+    <div class="modal-b" id="reqModalBody" style="white-space:pre-wrap;font-size:13px;padding-top:12px"></div>
   </div>
 </div>
 
 <div class="toast" id="toast"></div>
 
 <script>
-/* ============ 工具 ============ */
+/* ======================== 基础工具 ======================== */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const MAX_MAT = 20000; // 单份素材最大字符
-function toast(msg, ms = 2200){ const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), ms); }
-const md = text => DOMPurify.sanitize(marked.parse(text || ''));
+const MAX_MAT = 18000;
+const clip = (s, n = MAX_MAT) => s.length > n ? s.slice(0, n) + '\n…（已截断）' : s;
+const md = t => DOMPurify.sanitize(marked.parse(t || ''));
+const cleanFn = s => String(s || '实训作业').replace(/[\\/:*?"<>|#*`\r\n]/g, '').trim().slice(0, 48) || '实训作业';
+function toast(msg, ms = 2400){
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), ms);
+}
+function fmtTime(ts){
+  if (!ts) return '';
+  const d = new Date(ts), now = new Date();
+  const hh = String(d.getHours()).padStart(2, '0'), mm = String(d.getMinutes()).padStart(2, '0');
+  if (d.toDateString() === now.toDateString()) return `今天 ${hh}:${mm}`;
+  return `${d.getMonth() + 1}-${d.getDate()} ${hh}:${mm}`;
+}
+function download(blob, name){
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+}
+async function hashKey(key){
+  const s = key.trim();
+  try {
+    if (crypto?.subtle) {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('sx_v2_' + s));
+      return 'u_' + [...new Uint8Array(buf)].slice(0, 8).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+  } catch {}
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  return 'u_' + (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
+}
+const maskKey = k => k.length > 8 ? k.slice(0, 4) + '****' + k.slice(-4) : '****' + k.slice(-4);
 
-/* ============ 设置 ============ */
-const LEGACY = ['deepseek-chat', 'deepseek-reasoner', 'deepseek-v4-flash'];
-if (LEGACY.includes(localStorage.getItem('sx_model'))) localStorage.setItem('sx_model', 'deepseek-flash');
+/* ======================== 账号与历史存储（1 Key = 1 账号） ======================== */
+const LEGACY_MODELS = ['deepseek-chat', 'deepseek-reasoner', 'deepseek-v4-flash'];
+if (LEGACY_MODELS.includes(localStorage.getItem('sx_model'))) localStorage.setItem('sx_model', 'deepseek-flash');
+
+let currentAcct = null; // { id, key, mask, nick }
+const loadAccts = () => { try { return JSON.parse(localStorage.getItem('sx_accts') || '{}'); } catch { return {}; } };
+const saveAccts = obj => localStorage.setItem('sx_accts', JSON.stringify(obj));
+
 const cfg = () => ({
-  key: localStorage.getItem('sx_key') || '',
+  key: currentAcct?.key || localStorage.getItem('sx_key') || '',
   model: localStorage.getItem('sx_model') || 'deepseek-flash',
   think: localStorage.getItem('sx_think') === '1',
   base: (localStorage.getItem('sx_base') || 'https://api.deepseek.com').replace(/\/+$/, '')
 });
-function openSettings(){
-  const c = cfg();
-  $('#keyInput').value = c.key; $('#modelInput').value = c.model; $('#baseInput').value = c.base; $('#thinkInput').checked = c.think;
-  $('#setMask').classList.add('show');
+
+async function loginWithKey(key, nick){
+  const k = key.trim();
+  if (!k) { currentAcct = null; localStorage.removeItem('sx_key'); localStorage.removeItem('sx_cur_acct'); updateAcctUI(); return null; }
+  const id = await hashKey(k);
+  const accts = loadAccts();
+  const prev = accts[id] || {};
+  const acct = {
+    id, key: k, mask: maskKey(k),
+    nick: (nick !== undefined ? nick.trim() : prev.nick) || `账号 ${k.slice(-4)}`,
+    lastLogin: Date.now()
+  };
+  accts[id] = acct;
+  saveAccts(accts);
+  localStorage.setItem('sx_key', k);
+  localStorage.setItem('sx_cur_acct', id);
+  currentAcct = acct;
+  updateAcctUI();
+  return acct;
 }
-$('#setBtn').onclick = openSettings;
-$('#setCancel').onclick = () => $('#setMask').classList.remove('show');
-$('#setMask').onclick = e => { if (e.target.id === 'setMask') $('#setMask').classList.remove('show'); };
-$('#setSave').onclick = () => {
-  localStorage.setItem('sx_key', $('#keyInput').value.trim());
+
+function getSessions(acctId = currentAcct?.id){
+  if (!acctId) return [];
+  try { return JSON.parse(localStorage.getItem('sx_hist_' + acctId) || '[]'); } catch { return []; }
+}
+function putSessions(list, acctId = currentAcct?.id){
+  if (!acctId) return;
+  const k = 'sx_hist_' + acctId;
+  try { localStorage.setItem(k, JSON.stringify(list)); }
+  catch {
+    // 超出本地容量时自动精简较旧会话的原始素材与历史消息
+    const slim = list.slice(0, 30).map((s, idx) => idx < 5 ? s : ({
+      ...s,
+      materials: (s.materials || []).map(m => ({ name: m.name, content: clip(m.content || '', 1500) })),
+      history: (s.history || []).slice(0, 2)
+    }));
+    try { localStorage.setItem(k, JSON.stringify(slim)); }
+    catch { toast('本地存储空间已满，请删除部分旧记录或导出备份', 3500); }
+  }
+  updateAcctUI();
+}
+function saveCurrentSession(){
+  if (!currentAcct || !state.id) return;
+  const list = getSessions();
+  // 精简 history：只保留 system + 初始 user + 历史修改摘要 + 最新一版 assistant，控制体积
+  const compactHistory = compactMessages(state.history);
+  const rec = {
+    id: state.id,
+    title: state.title || state.requirement.slice(0, 24) || '未命名实训作业',
+    createdAt: state.createdAt || Date.now(),
+    updatedAt: Date.now(),
+    requirement: state.requirement,
+    materials: state.materials.map(m => ({ name: m.name, content: clip(m.content || '', 10000) })),
+    toGenerate: state.toGenerate,
+    deliverablePlan: state.deliverablePlan,
+    rounds: state.rounds,
+    stage: state.stage,
+    missingData: state.missingData,
+    history: compactHistory,
+    events: state.events
+  };
+  const idx = list.findIndex(x => x.id === rec.id);
+  if (idx >= 0) list.splice(idx, 1);
+  list.unshift(rec);
+  putSessions(list);
+}
+function compactMessages(msgs){
+  if (!msgs || msgs.length <= 4) return msgs || [];
+  const head = msgs.slice(0, 2); // system + initial user
+  const tail = msgs.slice(-2);   // latest user + latest assistant
+  const midUsers = msgs.slice(2, -2).filter(m => m.role === 'user').map(m => m.content.slice(0, 300));
+  if (!midUsers.length) return [...head, ...tail];
+  return [
+    ...head,
+    { role: 'assistant', content: '{"status":"v1_delivered"}' },
+    { role: 'user', content: '此前修改记录：\n' + midUsers.join('\n---\n') },
+    { role: 'assistant', content: '{"status":"prev_revised"}' },
+    ...tail
+  ];
+}
+
+function updateAcctUI(){
+  const pill = $('#acctBtn'), lbl = $('#acctLabel'), badge = $('#histCount');
+  if (currentAcct) {
+    pill.classList.remove('off');
+    pill.querySelector('.acct-dot').textContent = currentAcct.nick.slice(0, 1).toUpperCase();
+    lbl.textContent = currentAcct.nick;
+    const n = getSessions().length;
+    badge.textContent = n > 99 ? '99+' : n;
+    badge.classList.toggle('hidden', n === 0);
+  } else {
+    pill.classList.add('off');
+    pill.querySelector('.acct-dot').textContent = '🔑';
+    lbl.textContent = '登录';
+    badge.classList.add('hidden');
+  }
+}
+
+/* ======================== 弹窗与历史抽屉 ======================== */
+function openAcctModal(){
+  const c = cfg();
+  $('#keyInput').value = c.key;
+  $('#nickInput').value = currentAcct?.nick || '';
+  $('#modelInput').value = c.model;
+  $('#baseInput').value = c.base;
+  $('#thinkInput').checked = c.think;
+  renderSavedAccts();
+  $('#acctMask').classList.add('show');
+}
+function renderSavedAccts(){
+  const accts = Object.values(loadAccts()).sort((a, b) => (b.lastLogin || 0) - (a.lastLogin || 0));
+  const wrap = $('#savedAcctsWrap'), box = $('#savedAccts');
+  if (!accts.length) { wrap.classList.add('hidden'); return; }
+  wrap.classList.remove('hidden');
+  box.innerHTML = accts.map(a => {
+    const isCur = currentAcct?.id === a.id;
+    const cnt = getSessions(a.id).length;
+    return `<div class="acct-row ${isCur ? 'cur' : ''}">
+      <div class="acct-row-l"><b>${esc(a.nick)} ${isCur ? '· 当前' : ''}</b><span>${esc(a.mask)} · ${cnt} 条记录</span></div>
+      <div class="acct-row-r">
+        ${isCur ? '' : `<button class="mini-btn" data-sw="${esc(a.id)}">切换</button>`}
+        <button class="mini-btn" data-rm="${esc(a.id)}" title="从此浏览器移除">移除</button>
+      </div>
+    </div>`;
+  }).join('');
+  box.querySelectorAll('[data-sw]').forEach(b => b.onclick = async () => {
+    const a = loadAccts()[b.dataset.sw];
+    if (!a) return;
+    await loginWithKey(a.key, a.nick);
+    $('#acctMask').classList.remove('show');
+    startFresh();
+    toast(`已切换到账号：${a.nick}`);
+  });
+  box.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => {
+    const id = b.dataset.rm, accts2 = loadAccts(), a = accts2[id];
+    if (!a || !confirm(`移除账号「${a.nick}」及其本机历史记录？`)) return;
+    delete accts2[id]; saveAccts(accts2);
+    localStorage.removeItem('sx_hist_' + id);
+    if (currentAcct?.id === id) { currentAcct = null; localStorage.removeItem('sx_key'); localStorage.removeItem('sx_cur_acct'); startFresh(); }
+    updateAcctUI(); renderSavedAccts(); toast('已移除账号');
+  });
+}
+$('#acctBtn').onclick = openAcctModal;
+$('#acctClose').onclick = () => $('#acctMask').classList.remove('show');
+$('#acctMask').onclick = e => { if (e.target.id === 'acctMask') $('#acctMask').classList.remove('show'); };
+$('#acctSave').onclick = async () => {
+  const key = $('#keyInput').value.trim();
+  const nick = $('#nickInput').value.trim();
   localStorage.setItem('sx_model', $('#modelInput').value.trim() || 'deepseek-flash');
   localStorage.setItem('sx_think', $('#thinkInput').checked ? '1' : '0');
   localStorage.setItem('sx_base', $('#baseInput').value.trim() || 'https://api.deepseek.com');
-  $('#setMask').classList.remove('show'); toast('✅ 已保存');
+  if (!key) { toast('请填写 DeepSeek API Key'); $('#keyInput').focus(); return; }
+  const prevId = currentAcct?.id;
+  const acct = await loginWithKey(key, nick);
+  $('#acctMask').classList.remove('show');
+  if (prevId && prevId !== acct.id) startFresh();
+  toast(`✅ 已登录账号：${acct.nick}`);
 };
 
-/* ============ 状态 ============ */
-const state = {
-  requirement: '',
-  materials: [],      // {name, content}
-  toGenerate: [],     // {name, detail}
-  rounds: 0,
-  output: '',
-  history: [],
-  busy: false
+/* 历史记录抽屉 */
+function openHistory(){
+  if (!currentAcct) { openAcctModal(); toast('请先登录 API Key 账号查看历史记录'); return; }
+  $('#histAcctInfo').textContent = `${currentAcct.nick} (${currentAcct.mask})`;
+  renderHistList();
+  $('#histMask').classList.add('show');
+}
+function renderHistList(){
+  const list = getSessions(), box = $('#histList');
+  if (!list.length) {
+    box.innerHTML = `<div class="empty">这个账号还没有历史记录<br/>完成一次实训作业后会自动保存在这里</div>`;
+    return;
+  }
+  box.innerHTML = list.map(s => {
+    const latestDel = [...(s.events || [])].reverse().find(e => e.type === 'deliver');
+    const fbCount = (s.events || []).filter(e => e.type === 'feedback').length;
+    const fmts = latestDel ? [...new Set(latestDel.files.map(f => fmtLabel(f.type)))] : [];
+    const ver = latestDel ? `V${latestDel.version}` : '待补素材';
+    return `<div class="hist-item ${state.id === s.id ? 'active' : ''}" data-id="${esc(s.id)}">
+      <div class="hist-t">${esc(s.title)}</div>
+      <div class="hist-m">
+        ${fmts.map(f => `<span class="hist-tag">${esc(f)}</span>`).join('')}
+        <span>${ver}${fbCount ? ` · ${fbCount}次售后` : ''}</span>
+        <span>· ${fmtTime(s.updatedAt)}</span>
+      </div>
+      <button class="hist-del" data-del="${esc(s.id)}" title="删除">🗑️</button>
+    </div>`;
+  }).join('');
+  box.querySelectorAll('.hist-item').forEach(el => el.onclick = e => {
+    if (e.target.closest('.hist-del')) return;
+    if (state.busy) return toast('正在制作中，请稍候');
+    const rec = getSessions().find(x => x.id === el.dataset.id);
+    if (rec) { $('#histMask').classList.remove('show'); restoreSession(rec); }
+  });
+  box.querySelectorAll('.hist-del').forEach(b => b.onclick = e => {
+    e.stopPropagation();
+    if (!confirm('删除这条记录？')) return;
+    const next = getSessions().filter(x => x.id !== b.dataset.del);
+    putSessions(next);
+    if (state.id === b.dataset.del) startFresh();
+    renderHistList();
+    toast('已删除');
+  });
+}
+$('#histBtn').onclick = openHistory;
+$('#histClose').onclick = () => $('#histMask').classList.remove('show');
+$('#histMask').onclick = e => { if (e.target.id === 'histMask') $('#histMask').classList.remove('show'); };
+$('#histNewBtn').onclick = () => { $('#histMask').classList.remove('show'); startFresh(); };
+$('#exportBtn').onclick = () => {
+  if (!currentAcct) return;
+  const data = { account: currentAcct.mask, exportedAt: Date.now(), sessions: getSessions() };
+  download(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `实训作业记录_${currentAcct.nick}.json`);
+  toast('📤 已导出该账号记录');
 };
+$('#importBtn').onclick = () => $('#importFile').click();
+$('#importFile').onchange = async () => {
+  const f = $('#importFile').files[0]; $('#importFile').value = '';
+  if (!f || !currentAcct) return;
+  try {
+    const d = JSON.parse(await f.text());
+    const incoming = Array.isArray(d.sessions) ? d.sessions : Array.isArray(d) ? d : [];
+    if (!incoming.length) throw new Error('备份文件中没有记录');
+    const cur = getSessions(), ids = new Set(cur.map(x => x.id));
+    let added = 0;
+    for (const s of incoming) { if (s?.id && !ids.has(s.id)) { cur.push(s); ids.add(s.id); added++; } }
+    cur.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    putSessions(cur); renderHistList();
+    toast(`📥 已导入 ${added} 条记录`);
+  } catch (e) { toast('❌ 导入失败：' + e.message); }
+};
+$('#reqClose').onclick = () => $('#reqMask').classList.remove('show');
+$('#reqMask').onclick = e => { if (e.target.id === 'reqMask') $('#reqMask').classList.remove('show'); };
 
-/* ============ 进度条 stories ============ */
-const STEPS = [['📝','要求'],['🗂️','素材'],['🔍','分析'],['➕','补充'],['✨','生成']];
+/* ======================== 应用状态 ======================== */
+let state = {};
+function resetState(){
+  state = {
+    id: '',
+    title: '',
+    createdAt: 0,
+    requirement: '',
+    materials: [],
+    toGenerate: [],
+    deliverablePlan: [],
+    rounds: 0,
+    stage: 'start',
+    missingData: null,
+    history: [],
+    events: [],
+    busy: false
+  };
+}
+
+const STEPS = [['📝','要求'],['🗂️','素材'],['🧩','补齐'],['📦','成品']];
 function setStep(i){
   $('#stories').innerHTML = STEPS.map(([ic, t], k) =>
     `<div class="story ${k < i ? 'done' : k === i ? 'active' : ''}"><div class="ring"><div>${ic}</div></div>${t}</div>`).join('');
 }
-setStep(0);
-$('#reqInput').addEventListener('input', () => setStep($('#reqInput').value.trim() ? 1 : 0));
 
-/* ============ 读取文件 ============ */
+/* ======================== 读取上传文件 ======================== */
 async function readFile(f){
   const ext = (f.name.split('.').pop() || '').toLowerCase();
-  if (f.type.startsWith('image/')) return `[图片：${f.name}。AI 暂时无法识别图片内容，如重要请用文字描述图片里的内容]`;
+  if (f.type.startsWith('image/')) return `[图片：${f.name}。如含关键信息请用文字简述图片内容]`;
   if (ext === 'docx') {
-    if (!window.mammoth) throw new Error('docx 解析组件还没加载好，稍后再试');
-    const r = await mammoth.extractRawText({ arrayBuffer: await f.arrayBuffer() });
-    return r.value;
+    if (!window.mammoth) throw new Error('Word 解析组件加载中，请稍试');
+    return (await mammoth.extractRawText({ arrayBuffer: await f.arrayBuffer() })).value;
   }
   if (ext === 'pdf') {
-    if (!window.pdfjsLib) throw new Error('pdf 解析组件还没加载好，稍后再试');
+    if (!window.pdfjsLib) throw new Error('PDF 解析组件加载中，请稍试');
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
     const pdf = await pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise;
     let t = '';
@@ -299,13 +670,16 @@ async function readFile(f){
     }
     return t;
   }
-  if (['doc','ppt','pptx','xls','xlsx','zip','rar','7z','mp4','mp3'].includes(ext))
-    return `[${f.name}：暂不支持该格式，请另存为 docx / pdf / txt / csv，或直接粘贴文字]`;
+  if (ext === 'xlsx' || ext === 'xls') {
+    if (!window.XLSX) throw new Error('Excel 解析组件加载中，请稍试');
+    const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
+    return wb.SheetNames.map(n => `【工作表：${n}】\n` + XLSX.utils.sheet_to_csv(wb.Sheets[n])).join('\n\n');
+  }
+  if (['doc','ppt','pptx','zip','rar','7z','mp4','mp3'].includes(ext))
+    return `[${f.name}：请另存为 docx / pdf / xlsx / txt / csv 或直接粘贴文字]`;
   return await f.text();
 }
-const clip = s => s.length > MAX_MAT ? s.slice(0, MAX_MAT) + '\n…（内容过长已截断）' : s;
 
-/* 上传框绑定 */
 function bindDrop(drop, input, onFiles){
   drop.onclick = () => input.click();
   input.onchange = () => { onFiles([...input.files]); input.value = ''; };
@@ -313,104 +687,147 @@ function bindDrop(drop, input, onFiles){
   drop.ondragleave = () => drop.classList.remove('over');
   drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); onFiles([...e.dataTransfer.files]); };
 }
-bindDrop(document.querySelector('.drop[data-target=req]'), $('#reqFile'), async files => {
-  for (const f of files) {
-    try { const t = await readFile(f); const ta = $('#reqInput'); ta.value += (ta.value ? '\n\n' : '') + `【${f.name}】\n` + clip(t); setStep(1); toast('已读取 ' + f.name); }
-    catch (e) { toast('❌ ' + e.message); }
-  }
-});
-bindDrop(document.querySelector('.drop[data-target=mat]'), $('#matFile'), async files => {
-  for (const f of files) {
-    try { state.materials.push({ name: f.name, content: clip(await readFile(f)) }); renderChips(); }
-    catch (e) { toast('❌ ' + e.message); }
-  }
-});
-function renderChips(){
-  $('#matChips').innerHTML = state.materials.map((m, i) =>
-    `<span class="chip">📄 <span>${esc(m.name)}</span><button data-i="${i}">×</button></span>`).join('');
-  $('#matChips').querySelectorAll('button').forEach(b => b.onclick = () => { state.materials.splice(+b.dataset.i, 1); renderChips(); });
-}
 
-/* ============ DeepSeek API ============ */
-async function callDeepSeek(messages, { stream = false, json = false, onDelta } = {}){
+/* ======================== DeepSeek API ======================== */
+async function callDeepSeek(messages, { json = false, allowThink = false, maxTokens = 8192 } = {}){
   const c = cfg();
-  if (!c.key) { openSettings(); throw new Error('请先点右上角 ⚙️ 填写你的 DeepSeek API Key'); }
-  // 分析素材用非思考模式（快）；写作业按设置决定是否深度思考
-  const think = !json && c.think;
-  const body = { model: c.model, messages, stream, thinking: { type: think ? 'enabled' : 'disabled' } };
-  if (!think) body.temperature = json ? 0.2 : 0.7;
+  if (!c.key) { openAcctModal(); throw new Error('请先登录 DeepSeek API Key 账号'); }
+  const think = allowThink && c.think;
+  const body = {
+    model: c.model,
+    messages,
+    stream: false,
+    max_tokens: maxTokens,
+    thinking: { type: think ? 'enabled' : 'disabled' }
+  };
+  if (!think) body.temperature = json ? 0.25 : 0.65;
   if (json) body.response_format = { type: 'json_object' };
-  let res;
-  try {
-    res = await fetch(c.base + '/chat/completions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + c.key },
-      body: JSON.stringify(body)
-    });
-  } catch (e) { throw new Error('网络请求失败，请检查网络或接口地址'); }
-  if (!res.ok) {
-    const t = await res.text(); let m = t;
-    try { m = JSON.parse(t).error.message; } catch {}
-    if (res.status === 401) m = 'API Key 无效，请检查设置';
-    if (res.status === 402) m = 'DeepSeek 账户余额不足，请充值';
-    if (res.status === 429) m = '请求太频繁，稍等一下再试';
-    throw new Error(`(${res.status}) ${m}`);
-  }
-  if (!stream) { const d = await res.json(); return d.choices[0].message.content || ''; }
 
-  const reader = res.body.getReader(), dec = new TextDecoder();
-  let buf = '', full = '';
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buf += dec.decode(value, { stream: true });
-    const lines = buf.split('\n'); buf = lines.pop();
-    for (const line of lines) {
-      const l = line.trim();
-      if (!l.startsWith('data:')) continue;
-      const data = l.slice(5).trim();
-      if (data === '[DONE]') continue;
-      try {
-        const d = JSON.parse(data).choices?.[0]?.delta || {};
-        if (d.reasoning_content) onDelta?.('', d.reasoning_content);
-        if (d.content) { full += d.content; onDelta?.(d.content, ''); }
-      } catch {}
+  const attempt = async () => {
+    let res;
+    try {
+      res = await fetch(c.base + '/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + c.key },
+        body: JSON.stringify(body)
+      });
+    } catch { throw new Error('网络连接失败，请检查网络或接口地址'); }
+    if (!res.ok) {
+      const t = await res.text(); let m = t;
+      try { m = JSON.parse(t).error.message; } catch {}
+      if (res.status === 401) m = 'API Key 无效，请重新登录';
+      if (res.status === 402) m = 'DeepSeek 账户余额不足，请充值';
+      if (res.status === 429) m = '请求频繁，请稍候再试';
+      throw new Error(`(${res.status}) ${m}`);
     }
-  }
-  return full;
+    const d = await res.json();
+    return d.choices?.[0]?.message?.content || '';
+  };
+
+  let out = await attempt();
+  if (json && !out.trim()) out = await attempt(); // DeepSeek JSON 模式偶发空白自动重试一次
+  if (!out.trim()) throw new Error('AI 未返回有效内容，请重试');
+  return out;
 }
+
 function parseJSON(text){
-  try { return JSON.parse(text); } catch {}
-  const a = text.indexOf('{'), b = text.lastIndexOf('}');
-  if (a >= 0 && b > a) return JSON.parse(text.slice(a, b + 1));
-  throw new Error('AI 返回格式异常，请重试');
+  const s = String(text || '').trim();
+  try { return JSON.parse(s); } catch {}
+  const m = s.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (m) { try { return JSON.parse(m[1].trim()); } catch {} }
+  const a = s.indexOf('{'), b = s.lastIndexOf('}');
+  if (a >= 0 && b > a) return JSON.parse(s.slice(a, b + 1));
+  throw new Error('返回格式异常');
 }
 
-/* ============ Prompt ============ */
-const ANALYZE_SYS = `你是“实训作业”AI 助教。学生会给你【作业要求】和【已有素材】。你的任务：判断要完成这份实训作业，还缺哪些必需的素材。
-只输出一个 JSON 对象，格式如下：
-{"understanding":"用一句话复述作业要求","provided":["对每份已有素材的一句话概括"],"missing":[{"name":"素材名称","detail":"具体需要什么内容、格式、数量","suggest":"user 或 ai"}],"message":"一句话告知素材情况，不要教学生怎么做作业"}
-规则：
-1. 只列出完成作业真正必需、但学生还没提供的素材，不要列可有可无的，最多 6 项。
-2. suggest="user"：最好由学生本人提供的真实内容，例如姓名学号班级、真实实验/实训数据、本人操作截图说明、实习单位真实资料、本人作品等。
-3. suggest="ai"：AI 可以合理生成的内容，例如示例数据、案例、模板、代码、文案、调研材料、图表数据等。
-4. 如果现有素材已经足够完成作业，missing 返回空数组 []。
-5. 【学生没有、需要 AI 生成的素材】列表里的内容视为已解决，绝对不要再列出。`;
+/* ======================== Prompt ======================== */
+const ANALYZE_SYS = `你是实训作业需求与素材分析器。根据【作业要求】和【已有素材】，做两件事：
+1. 判断作业要求需要交付什么格式、哪几份成品文档（支持：word、pdf、excel、ppt、code、csv、md、txt）。
+2. 判断还缺哪些真正必需的素材。
 
-const WRITE_SYS = `你是这份实训作业的作者本人。你的任务是：用【作业要求】和【素材】直接创作出最终成品文档——学生拿到就能原样提交给老师。
+只输出合法 JSON 对象，格式示例：
+{
+  "title": "作业简短标题（8-18字）",
+  "deliverables": [
+    {"type": "word", "filename": "Web前端实训报告", "desc": "约3000字完整实训报告"},
+    {"type": "excel", "filename": "测试数据统计表", "desc": "含原始数据与汇总公式"}
+  ],
+  "missing": [
+    {"name": "素材名", "detail": "具体需要的内容", "suggest": "user"}
+  ]
+}
 
-【最重要】你交付的是“作业本身”，不是“怎么做作业的教程”：
-- 严禁出现任何指导、建议、教学口吻，如“你可以…”“建议…”“首先你需要…”“以下是撰写思路”“请根据实际情况填写”“示例”“模板”等。
-- 所有内容都要真正写出来：要代码就给完整可运行的代码，要数据就给具体数据，要分析就写具体分析，要文案/方案/计划就写出完整成品，不要留空、不要写“此处省略”。
-- 学生没有的素材，由你直接创作出合理、具体、可信的内容并自然融入正文，不要标注“AI 生成”，不要加任何说明或附录提醒。
-- 以作业作者（学生）的口吻撰写，需要叙述过程时用“我/本人/本小组”已经完成的过去时叙述。
+格式识别规则（非常重要）：
+- 要求里提到 PDF / pdf → type 用 "pdf"
+- 要求里提到 Excel / xlsx / 表格 / 统计表 / 财务表 / 预算表 / 数据表 / 排班表 / 考勤表 / 清单 → type 用 "excel"
+- 要求里提到 PPT / pptx / 幻灯片 / 演示文稿 / 答辩汇报 → type 用 "ppt"
+- 要求里提到 网页 / HTML / Python / Java / SQL / 代码 / 程序 / 脚本 → type 用 "code"（filename 必须带后缀，如 "index.html"、"main.py"）
+- 要求里提到 CSV → type 用 "csv"；提到 Markdown → "md"；纯文本 → "txt"
+- 要求里提到 Word / docx / 实训报告 / 论文 / 方案 / 策划书 / 总结（未指定 PDF）→ type 用 "word"
+- 如果要求同时交多种文档（如“一份Word报告 + 一份Excel数据表”或“网页源码 + PDF说明书”），deliverables 必须全部列出！
 
-【格式】
-- 严格遵循作业要求里的文档类型、章节结构、字数、格式；未指定时按该类文档最规范的格式（实训报告默认：实训目的、实训环境、实训内容与过程、结果与分析、问题与解决、实训总结）。
-- 用 Markdown 输出：第一行是一级标题（文档标题），按需使用表格、代码块、列表。
-- 需要插图或截图的位置，写一行图题，如“图1 系统登录界面”，并在正文中具体描述图中内容。
-- 姓名、学号等个人信息若素材中有就用；没有就留“姓名：________”这样的下划线空位。
-- 默认中文。只输出文档正文本身：开头不要任何开场白，结尾不要任何总结性的对话、提示或询问。`;
+素材检查规则：
+- 只列真正必需且尚未提供的素材，最多 5 项；足够则 missing 返回 []。
+- suggest="user" 表示建议本人提供的真实资料（姓名学号、真实实验记录等）；suggest="ai" 表示可由 AI 直接创作补齐。
+- 【已决定由 AI 补齐的素材】绝对不要再列出。`;
+
+const WRITE_SYS = `你是成品文档交付引擎，直接以作业作者本人身份创作最终可提交的成品文件。
+
+【铁律】
+1. 绝对不要输出任何过程、思路、教学、建议、开场白、结束语或修改说明！严禁出现“你可以…”“建议…”“以下是…”“请根据实际情况…”“示例”“模板”“AI生成”等字样。
+2. 所有要求的内容必须完整落笔写实：要代码就写完整可运行源码，要表格数据就给真实合理的完整数据与 Excel 公式，要报告/方案就写够字数与章节，不留空、不省略。
+3. 必须严格按照【要求交付的文档清单】制作对应格式的文件；如果在售后修改中用户要求增加或更换格式（如转 PDF、新增 Excel / PPT），一并输出完整文件。
+4. 缺失素材由你直接创作可信内容融入成品，不留任何提示痕迹；未提供的个人姓名/学号用“________”留空。
+
+只输出严格合法的 JSON 对象（不要任何多余文字），格式示例：
+{
+  "files": [
+    {
+      "type": "word",
+      "filename": "不含后缀的文档名",
+      "content": "# 文档主标题\\n\\n## 一、...\\n正文 Markdown（含表格、代码块、列表，图题写“图1 xxx”）"
+    },
+    {
+      "type": "pdf",
+      "filename": "不含后缀的PDF名",
+      "content": "# 文档主标题\\n\\n完整 Markdown 正文"
+    },
+    {
+      "type": "excel",
+      "filename": "不含后缀的表格名",
+      "sheets": [
+        {
+          "name": "数据明细",
+          "rows": [
+            ["序号", "项目名称", "数量", "单价", "小计"],
+            [1, "项目A", 10, 50, "=C2*D2"],
+            ["合计", "", "=SUM(C2:C2)", "", "=SUM(E2:E2)"]
+          ]
+        }
+      ]
+    },
+    {
+      "type": "ppt",
+      "filename": "不含后缀的演示名",
+      "slides": [
+        {"layout": "cover", "title": "汇报主标题", "subtitle": "汇报人：________  日期：2026年"},
+        {"layout": "section", "title": "第一部分 背景与目标", "subtitle": "核心概况"},
+        {"layout": "content", "title": "项目核心指标", "bullets": ["要点一：...", "要点二：..."], "table": [["指标","数值"],["完成率","98.5%"]], "notes": "演讲口播稿"}
+      ]
+    },
+    {
+      "type": "code",
+      "filename": "index.html",
+      "content": "完整可运行源码"
+    },
+    {
+      "type": "csv",
+      "filename": "不含后缀的表名",
+      "rows": [["列1","列2"],["数据1","数据2"]]
+    }
+  ]
+}
+注意：word/pdf/md/txt 填 content；excel 填 sheets（数字直接写数字，公式用 "=" 开头）；ppt 填 slides（一般 8-14 页，内容充实）；code 填含后缀的 filename 和完整 content。`;
 
 function buildTaskText(){
   let s = `【作业要求】\n${state.requirement}\n\n【已有素材】\n`;
@@ -418,97 +835,598 @@ function buildTaskText(){
     ? state.materials.map((m, i) => `--- 素材${i + 1}：${m.name} ---\n${m.content}`).join('\n\n')
     : '（暂无）';
   if (state.toGenerate.length)
-    s += `\n\n【学生没有、需要 AI 生成的素材】\n` + state.toGenerate.map(g => `- ${g.name}：${g.detail}`).join('\n');
+    s += `\n\n【已决定由 AI 补齐的素材】\n` + state.toGenerate.map(g => `- ${g.name}：${g.detail}`).join('\n');
+  if (state.deliverablePlan.length)
+    s += `\n\n【要求交付的文档清单】\n` + state.deliverablePlan.map(d => `- [${d.type}] ${d.filename}：${d.desc || ''}`).join('\n');
   return s;
 }
 
-/* ============ 卡片渲染 ============ */
-function card(html, me = false){
-  const el = document.createElement('article');
-  el.className = 'post';
-  el.innerHTML = `<div class="post-head"><div class="avatar ${me ? 'me' : ''}"><div>${me ? '🙋' : '🤖'}</div></div>
-    <div class="who">${me ? '我' : 'AI 助教'}<span>${me ? '提交' : '实训作业'} · 刚刚</span></div></div>${html}`;
-  $('#feed').appendChild(el);
-  setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
-  return el;
+/* ======================== 格式元信息与归一化 ======================== */
+const FMT_META = {
+  word:  { label: 'Word',  ext: '.docx', cls: 'word',  short: 'DOCX' },
+  pdf:   { label: 'PDF',   ext: '.pdf',  cls: 'pdf',   short: 'PDF'  },
+  excel: { label: 'Excel', ext: '.xlsx', cls: 'excel', short: 'XLSX' },
+  ppt:   { label: 'PPT',   ext: '.pptx', cls: 'ppt',   short: 'PPTX' },
+  code:  { label: '代码',   ext: '',      cls: 'code',  short: 'CODE' },
+  csv:   { label: 'CSV',   ext: '.csv',  cls: 'csv',   short: 'CSV'  },
+  md:    { label: 'MD',    ext: '.md',   cls: 'text',  short: 'MD'   },
+  txt:   { label: 'TXT',   ext: '.txt',  cls: 'text',  short: 'TXT'  }
+};
+const fmtLabel = t => (FMT_META[t] || FMT_META.word).label;
+function normType(t){
+  const s = String(t || '').toLowerCase().trim();
+  if (['word','doc','docx'].includes(s)) return 'word';
+  if (s === 'pdf') return 'pdf';
+  if (['excel','xls','xlsx','sheet'].includes(s)) return 'excel';
+  if (['ppt','pptx','slide','slides'].includes(s)) return 'ppt';
+  if (s === 'csv') return 'csv';
+  if (s === 'md' || s === 'markdown') return 'md';
+  if (s === 'txt' || s === 'text') return 'txt';
+  if (['code','html','js','css','py','java','sql','json','c','cpp'].includes(s)) return 'code';
+  return 'word';
 }
-function loading(text){
-  return card(`<div class="loader"><span class="dots"><span></span><span></span><span></span></span>${esc(text)}</div>`);
+function fullFileName(f){
+  const m = FMT_META[f.type] || FMT_META.word;
+  const base = cleanFn(f.filename || state.title || '实训作业');
+  if (f.type === 'code') return base.includes('.') ? base : base + '.txt';
+  return base.toLowerCase().endsWith(m.ext) ? base : base.replace(/\.(docx?|pdf|xlsx?|pptx?|csv|md|txt)$/i, '') + m.ext;
 }
-function lock(v){ state.busy = v; document.querySelectorAll('[data-lock]').forEach(b => b.disabled = v); $('#startBtn').disabled = v; }
+function fileSummary(f){
+  if (f.type === 'excel') {
+    const sh = f.sheets || [];
+    const rows = sh.reduce((n, s) => n + (s.rows?.length || 0), 0);
+    return `${sh.length} 个工作表 · 共 ${rows} 行`;
+  }
+  if (f.type === 'ppt') return `${(f.slides || []).length} 页幻灯片`;
+  if (f.type === 'csv') return `${(f.rows || []).length} 行数据`;
+  if (f.type === 'code') return `${String(f.content || '').split('\n').length} 行源码`;
+  const w = String(f.content || '').replace(/\s|[#*`>|\-]/g, '').length;
+  return `约 ${w.toLocaleString()} 字`;
+}
+function normalizeDeliverables(raw){
+  let parsed = null;
+  try { parsed = parseJSON(raw); } catch {}
+  let arr = [];
+  if (parsed?.files && Array.isArray(parsed.files) && parsed.files.length) arr = parsed.files;
+  else if (Array.isArray(parsed) && parsed.length) arr = parsed;
+  else if (parsed && (parsed.content || parsed.sheets || parsed.slides)) arr = [parsed];
+  else {
+    // 兜底：若模型未按 JSON 返回，仍包装成成品文档
+    const plan = state.deliverablePlan[0] || { type: 'word', filename: state.title || '实训作业' };
+    arr = [{ type: plan.type, filename: plan.filename, content: raw }];
+  }
+  return arr.map((f, idx) => {
+    const type = normType(f.type || state.deliverablePlan[idx]?.type || 'word');
+    const out = { type, filename: f.filename || state.deliverablePlan[idx]?.filename || state.title || `实训成品_${idx + 1}` };
+    if (type === 'excel') {
+      out.sheets = Array.isArray(f.sheets) && f.sheets.length ? f.sheets : [{ name: 'Sheet1', rows: f.rows || [['暂无数据']] }];
+    } else if (type === 'ppt') {
+      out.slides = Array.isArray(f.slides) && f.slides.length ? f.slides : [{ layout: 'cover', title: out.filename, subtitle: '' }];
+    } else if (type === 'csv') {
+      if (Array.isArray(f.rows)) out.rows = f.rows;
+      else out.content = String(f.content || '');
+    } else {
+      out.content = String(f.content || '');
+    }
+    return out;
+  });
+}
 
-/* ============ 第 1 步：开始分析 ============ */
-$('#startBtn').onclick = async () => {
+/* ======================== 多格式真文件生成引擎 ======================== */
+async function buildFileBlob(f, forceType){
+  const t = forceType || f.type;
+  if (t === 'word') return await buildDocxBlob(f);
+  if (t === 'pdf') return await buildPdfBlob(f);
+  if (t === 'excel') return buildXlsxBlob(f);
+  if (t === 'ppt') return await buildPptxBlob(f);
+  if (t === 'csv') return buildCsvBlob(f);
+  const mime = t === 'md' ? 'text/markdown;charset=utf-8' : 'text/plain;charset=utf-8';
+  return new Blob([f.content || ''], { type: mime });
+}
+
+/* 1) 真 Word (.docx) */
+async function buildDocxBlob(f){
+  const text = f.content || '';
+  if (!window.docx) return buildLegacyDocBlob(text);
+  try {
+    const { Document, Packer, Paragraph, TextRun, HeadingLevel, Table, TableRow, TableCell, WidthType, AlignmentType, BorderStyle, ShadingType } = window.docx;
+    const inlineRuns = (tokens, extra = {}) => {
+      const runs = [];
+      for (const tk of tokens || []) {
+        if (tk.type === 'strong') runs.push(...inlineRuns(tk.tokens, { ...extra, bold: true }));
+        else if (tk.type === 'em') runs.push(...inlineRuns(tk.tokens, { ...extra, italics: true }));
+        else if (tk.type === 'codespan') runs.push(new TextRun({ text: tk.text, font: { name: 'Consolas', eastAsia: 'SimSun' }, size: 20, shading: { type: ShadingType.CLEAR, fill: 'F3F3F3' }, ...extra }));
+        else if (tk.type === 'link') runs.push(...inlineRuns(tk.tokens || [{ type: 'text', text: tk.text }], { ...extra, color: '0066CC' }));
+        else if (tk.type === 'br') runs.push(new TextRun({ break: 1 }));
+        else if (tk.tokens) runs.push(...inlineRuns(tk.tokens, extra));
+        else if (tk.text) runs.push(new TextRun({ text: tk.text, font: { name: 'SimSun', eastAsia: 'SimSun' }, size: 24, ...extra }));
+      }
+      return runs.length ? runs : [new TextRun({ text: '', font: { name: 'SimSun', eastAsia: 'SimSun' }, size: 24 })];
+    };
+    const border = { style: BorderStyle.SINGLE, size: 4, color: 'BBBBBB' };
+    const cellBorders = { top: border, bottom: border, left: border, right: border };
+    const children = [];
+
+    const walk = (tokens, depth = 0) => {
+      for (const tk of tokens || []) {
+        if (tk.type === 'heading') {
+          const lv = [HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3, HeadingLevel.HEADING_4][Math.min(tk.depth - 1, 3)];
+          const sz = [36, 30, 26, 24][Math.min(tk.depth - 1, 3)];
+          children.push(new Paragraph({
+            heading: lv,
+            alignment: tk.depth === 1 ? AlignmentType.CENTER : AlignmentType.LEFT,
+            spacing: { before: tk.depth === 1 ? 120 : 240, after: 140, line: 340 },
+            children: inlineRuns(tk.tokens || [{ type: 'text', text: tk.text }], { bold: true, size: sz, font: { name: 'SimHei', eastAsia: 'SimHei' } })
+          }));
+        } else if (tk.type === 'paragraph') {
+          children.push(new Paragraph({
+            spacing: { before: 40, after: 120, line: 360 },
+            children: inlineRuns(tk.tokens || [{ type: 'text', text: tk.text }])
+          }));
+        } else if (tk.type === 'list') {
+          tk.items.forEach((it, idx) => {
+            const prefix = tk.ordered ? `${(tk.start || 1) + idx}. ` : '• ';
+            const first = it.tokens?.[0];
+            const toks = first?.type === 'text' && first.tokens ? first.tokens : first?.type === 'paragraph' ? first.tokens : [{ type: 'text', text: it.text.split('\n')[0] }];
+            children.push(new Paragraph({
+              indent: { left: 420 + depth * 360 },
+              spacing: { before: 30, after: 60, line: 340 },
+              children: [new TextRun({ text: prefix, bold: true, font: { name: 'SimSun', eastAsia: 'SimSun' }, size: 24 }), ...inlineRuns(toks)]
+            }));
+            for (const sub of (it.tokens || []).slice(1)) {
+              if (sub.type === 'list') walk([sub], depth + 1);
+            }
+          });
+        } else if (tk.type === 'table') {
+          const makeRow = (cells, isHead) => new TableRow({
+            tableHeader: isHead,
+            children: cells.map(c => new TableCell({
+              borders: cellBorders,
+              shading: isHead ? { type: ShadingType.CLEAR, fill: 'F0F2F5' } : undefined,
+              margins: { top: 80, bottom: 80, left: 110, right: 110 },
+              children: [new Paragraph({
+                spacing: { line: 300 },
+                children: inlineRuns(c.tokens || [{ type: 'text', text: c.text || '' }], { bold: isHead, size: 21 })
+              })]
+            }))
+          });
+          children.push(new Table({
+            width: { size: 100, type: WidthType.PERCENTAGE },
+            rows: [makeRow(tk.header, true), ...tk.rows.map(r => makeRow(r, false))]
+          }));
+          children.push(new Paragraph({ spacing: { after: 120 } }));
+        } else if (tk.type === 'code') {
+          for (const line of String(tk.text || '').split('\n')) {
+            children.push(new Paragraph({
+              shading: { type: ShadingType.CLEAR, fill: 'F5F5F5' },
+              indent: { left: 200, right: 200 },
+              spacing: { before: 10, after: 10, line: 260 },
+              children: [new TextRun({ text: line || ' ', font: { name: 'Consolas', eastAsia: 'SimSun' }, size: 19 })]
+            }));
+          }
+          children.push(new Paragraph({ spacing: { after: 100 } }));
+        } else if (tk.type === 'blockquote') {
+          const inner = (tk.tokens || []).map(x => x.text || '').join(' ');
+          children.push(new Paragraph({
+            indent: { left: 420 },
+            border: { left: { style: BorderStyle.SINGLE, size: 18, color: 'CCCCCC', space: 8 } },
+            spacing: { before: 60, after: 100, line: 340 },
+            children: [new TextRun({ text: inner, color: '555555', font: { name: 'SimSun', eastAsia: 'SimSun' }, size: 22 })]
+          }));
+        }
+      }
+    };
+    walk(marked.lexer(text));
+    const doc = new Document({
+      sections: [{ properties: { page: { margin: { top: 1440, right: 1440, bottom: 1440, left: 1440 } } }, children }]
+    });
+    return await Packer.toBlob(doc);
+  } catch (e) {
+    console.warn('docx fallback:', e);
+    return buildLegacyDocBlob(text);
+  }
+}
+function buildLegacyDocBlob(text){
+  const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
+<head><meta charset="utf-8"><style>
+@page{size:A4;margin:2.54cm}
+body{font-family:"宋体",SimSun,serif;font-size:12pt;line-height:1.65;color:#111}
+h1{font-size:18pt;text-align:center;font-family:"黑体",SimHei,sans-serif}
+h2{font-size:14pt;font-family:"黑体",SimHei,sans-serif}h3{font-size:12.5pt}
+table{border-collapse:collapse;width:100%}td,th{border:1px solid #444;padding:5px 7px}th{background:#f2f2f2}
+pre{background:#f5f5f5;padding:8px;font-family:Consolas,monospace;font-size:9.5pt}
+</style></head><body>${md(text)}</body></html>`;
+  return new Blob(['\ufeff' + html], { type: 'application/msword' });
+}
+
+/* 2) 真 PDF (.pdf) */
+async function buildPdfBlob(f){
+  if (!window.html2pdf) throw new Error('PDF 生成组件加载中，请稍候重试');
+  const html = `<div style="font-family:'PingFang SC','Microsoft YaHei','SimSun',sans-serif;color:#1a1a1a;font-size:13px;line-height:1.75;padding:6px 4px;background:#fff">
+    <style>
+      .pdf-r h1{font-size:21px;text-align:center;margin:0 0 16px;font-weight:700}
+      .pdf-r h2{font-size:16px;margin:18px 0 8px;padding-bottom:4px;border-bottom:1.5px solid #e5e5e5;page-break-after:avoid}
+      .pdf-r h3{font-size:14px;margin:13px 0 6px;page-break-after:avoid}
+      .pdf-r p{margin:7px 0;text-align:justify}
+      .pdf-r ul,.pdf-r ol{padding-left:20px;margin:7px 0}
+      .pdf-r table{border-collapse:collapse;width:100%;margin:10px 0;font-size:12px;page-break-inside:avoid}
+      .pdf-r th,.pdf-r td{border:1px solid #bbb;padding:6px 8px;text-align:left}
+      .pdf-r th{background:#f3f4f6;font-weight:700}
+      .pdf-r pre{background:#f6f8fa;border:1px solid #e5e7eb;padding:10px;border-radius:6px;font-family:Consolas,monospace;font-size:11px;white-space:pre-wrap;word-break:break-all;page-break-inside:avoid}
+      .pdf-r blockquote{border-left:3px solid #d1d5db;padding-left:10px;color:#555;margin:8px 0}
+    </style>
+    <div class="pdf-r">${md(f.content || '')}</div>
+  </div>`;
+  return await html2pdf().set({
+    margin: [14, 14, 14, 14],
+    image: { type: 'jpeg', quality: 0.95 },
+    html2canvas: { scale: 2, useCORS: true, logging: false },
+    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+    pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
+  }).from(html, 'string').outputPdf('blob');
+}
+
+/* 3) 真 Excel (.xlsx) */
+function buildXlsxBlob(f){
+  if (!window.XLSX) throw new Error('Excel 生成组件加载中，请稍候重试');
+  const wb = XLSX.utils.book_new();
+  const used = new Set();
+  for (const sh of (f.sheets || [])) {
+    const rawRows = Array.isArray(sh.rows) ? sh.rows : [['暂无数据']];
+    const aoa = rawRows.map(row => (Array.isArray(row) ? row : [row]).map(cell => {
+      if (cell === null || cell === undefined) return '';
+      if (typeof cell === 'string' && cell.startsWith('=')) return { f: cell.slice(1) };
+      if (typeof cell === 'string' && /^-?\d+(\.\d+)?$/.test(cell.trim()) && cell.trim().length < 15) return Number(cell.trim());
+      return cell;
+    }));
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    // 自动列宽（中文按 2 宽计算）
+    const colW = [];
+    for (const r of rawRows) {
+      (Array.isArray(r) ? r : [r]).forEach((c, idx) => {
+        const str = String(c ?? '');
+        let w = 0;
+        for (const ch of str) w += ch.charCodeAt(0) > 255 ? 2.1 : 1.1;
+        colW[idx] = Math.min(42, Math.max(colW[idx] || 10, Math.ceil(w) + 3));
+      });
+    }
+    ws['!cols'] = colW.map(wch => ({ wch }));
+    let name = String(sh.name || 'Sheet').replace(/[:\\/?*\[\]]/g, '').trim().slice(0, 28) || 'Sheet';
+    let finalName = name, n = 2;
+    while (used.has(finalName)) finalName = `${name.slice(0, 25)}_${n++}`;
+    used.add(finalName);
+    XLSX.utils.book_append_sheet(wb, ws, finalName);
+  }
+  const ab = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+  return new Blob([ab], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+
+/* 4) 真 PPT (.pptx) */
+async function buildPptxBlob(f){
+  if (!window.PptxGenJS) throw new Error('PPT 生成组件加载中，请稍候重试');
+  const pptx = new PptxGenJS();
+  pptx.layout = 'LAYOUT_16x9';
+  pptx.title = f.filename || '实训汇报';
+  const slides = f.slides || [];
+  slides.forEach((s, idx) => {
+    const sl = pptx.addSlide();
+    const layout = s.layout || (idx === 0 ? 'cover' : 'content');
+    if (layout === 'cover') {
+      sl.background = { color: '1F2937' };
+      sl.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: '100%', h: 0.16, fill: { color: 'DC2743' } });
+      sl.addText(String(s.title || f.filename || ''), { x: 0.8, y: 1.8, w: 8.4, h: 1.5, fontSize: 34, bold: true, color: 'FFFFFF', fontFace: 'Microsoft YaHei', align: 'center', valign: 'middle' });
+      if (s.subtitle) sl.addText(String(s.subtitle), { x: 1.0, y: 3.5, w: 8.0, h: 0.8, fontSize: 16, color: 'D1D5DB', fontFace: 'Microsoft YaHei', align: 'center' });
+    } else if (layout === 'section') {
+      sl.background = { color: 'DC2743' };
+      sl.addText(String(s.title || ''), { x: 0.8, y: 2.0, w: 8.4, h: 1.2, fontSize: 32, bold: true, color: 'FFFFFF', fontFace: 'Microsoft YaHei', align: 'center', valign: 'middle' });
+      if (s.subtitle) sl.addText(String(s.subtitle), { x: 1.0, y: 3.3, w: 8.0, h: 0.7, fontSize: 16, color: 'FFE4E8', fontFace: 'Microsoft YaHei', align: 'center' });
+    } else {
+      sl.background = { color: 'FFFFFF' };
+      sl.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: '100%', h: 0.12, fill: { color: 'DC2743' } });
+      sl.addText(String(s.title || ''), { x: 0.6, y: 0.35, w: 8.8, h: 0.65, fontSize: 22, bold: true, color: '1F2937', fontFace: 'Microsoft YaHei' });
+      sl.addShape(pptx.ShapeType.line, { x: 0.6, y: 1.05, w: 8.8, h: 0, line: { color: 'E5E7EB', width: 1 } });
+      let y = 1.25;
+      const bullets = Array.isArray(s.bullets) ? s.bullets.filter(Boolean) : [];
+      const hasTable = Array.isArray(s.table) && s.table.length > 0;
+      if (bullets.length) {
+        const bh = hasTable ? 1.85 : 3.7;
+        const fs = bullets.length > 6 ? 13.5 : bullets.length > 4 ? 15 : 16.5;
+        sl.addText(bullets.map(b => ({ text: String(b), options: { bullet: true, breakLine: true, paraSpaceAfter: 8 } })), {
+          x: 0.65, y, w: 8.7, h: bh, fontSize: fs, color: '374151', fontFace: 'Microsoft YaHei', valign: 'top'
+        });
+        y += bh + 0.15;
+      }
+      if (hasTable) {
+        const rows = s.table.map((r, ri) => (Array.isArray(r) ? r : [r]).map(c => ({
+          text: String(c ?? ''),
+          options: {
+            bold: ri === 0,
+            color: ri === 0 ? 'FFFFFF' : '262626',
+            fill: { color: ri === 0 ? 'DC2743' : ri % 2 ? 'FFFFFF' : 'F9FAFB' },
+            fontFace: 'Microsoft YaHei', fontSize: 12, margin: 5
+          }
+        })));
+        sl.addTable(rows, { x: 0.65, y, w: 8.7, border: { pt: 0.5, color: 'D1D5DB' } });
+      }
+      sl.addText(`${idx + 1} / ${slides.length}`, { x: 8.4, y: 5.15, w: 1.1, h: 0.3, fontSize: 10, color: '9CA3AF', align: 'right' });
+    }
+    if (s.notes) sl.addNotes(String(s.notes));
+  });
+  return await pptx.write({ outputType: 'blob' });
+}
+
+/* 5) CSV (.csv, UTF-8 BOM) */
+function buildCsvBlob(f){
+  let csv = '';
+  if (Array.isArray(f.rows)) {
+    csv = f.rows.map(r => (Array.isArray(r) ? r : [r]).map(c => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
+  } else csv = String(f.content || '');
+  return new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+}
+
+/* ======================== 在线成品预览渲染 ======================== */
+function renderFilePreview(f, container){
+  container.innerHTML = '';
+  if (f.type === 'excel') {
+    const sheets = f.sheets || [];
+    const tabs = document.createElement('div'); tabs.className = 'xl-tabs';
+    const wrap = document.createElement('div'); wrap.className = 'xl-wrap';
+    const show = i => {
+      tabs.querySelectorAll('.xl-tab').forEach((b, k) => b.classList.toggle('on', k === i));
+      const rows = sheets[i]?.rows || [];
+      wrap.innerHTML = `<table class="xl-tbl">${rows.map(r => `<tr>${(Array.isArray(r) ? r : [r]).map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>`;
+    };
+    tabs.innerHTML = sheets.map((s, i) => `<button class="xl-tab ${i === 0 ? 'on' : ''}">${esc(s.name || 'Sheet' + (i + 1))}</button>`).join('');
+    tabs.querySelectorAll('.xl-tab').forEach((b, i) => b.onclick = () => show(i));
+    container.append(tabs, wrap);
+    show(0);
+    return;
+  }
+  if (f.type === 'ppt') {
+    const deck = document.createElement('div'); deck.className = 'ppt-deck';
+    deck.innerHTML = (f.slides || []).map((s, i) => {
+      const ly = s.layout || (i === 0 ? 'cover' : 'content');
+      const tbl = Array.isArray(s.table) && s.table.length
+        ? `<div class="xl-wrap" style="margin-top:8px"><table class="xl-tbl">${s.table.map(r => `<tr>${(Array.isArray(r) ? r : [r]).map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table></div>` : '';
+      return `<div class="slide-card ${ly === 'cover' ? 'cover' : ly === 'section' ? 'section' : ''}">
+        <span class="slide-num">${i + 1}</span>
+        <h4>${esc(s.title || '')}</h4>
+        ${s.subtitle ? `<p style="opacity:.88;font-size:13px">${esc(s.subtitle)}</p>` : ''}
+        ${Array.isArray(s.bullets) && s.bullets.length ? `<ul>${s.bullets.map(b => `<li>${esc(b)}</li>`).join('')}</ul>` : ''}
+        ${tbl}
+        ${s.notes ? `<div class="slide-notes">演讲备注：${esc(s.notes)}</div>` : ''}
+      </div>`;
+    }).join('');
+    container.appendChild(deck);
+    return;
+  }
+  if (f.type === 'csv') {
+    const rows = Array.isArray(f.rows) ? f.rows : String(f.content || '').split('\n').map(l => l.split(','));
+    container.innerHTML = `<div class="xl-wrap"><table class="xl-tbl">${rows.map(r => `<tr>${(Array.isArray(r) ? r : [r]).map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table></div>`;
+    return;
+  }
+  if (f.type === 'code') {
+    const bar = document.createElement('div'); bar.className = 'pv-bar';
+    const isHtml = /\.html?$/i.test(f.filename || '');
+    bar.innerHTML = `${isHtml ? `<button class="mini-btn" data-mode="web">🌐 网页效果</button>` : ''}<button class="mini-btn" data-cp>📋 复制源码</button>`;
+    const pre = document.createElement('pre'); pre.className = 'code-pre'; pre.textContent = f.content || '';
+    container.append(bar, pre);
+    bar.querySelector('[data-cp]').onclick = async () => { try { await navigator.clipboard.writeText(f.content || ''); toast('📋 已复制源码'); } catch {} };
+    const webBtn = bar.querySelector('[data-mode=web]');
+    if (webBtn) {
+      let showingWeb = false, frame = null;
+      webBtn.onclick = () => {
+        showingWeb = !showingWeb;
+        if (showingWeb) {
+          if (!frame) { frame = document.createElement('iframe'); frame.className = 'html-frame'; frame.sandbox = 'allow-scripts'; frame.srcdoc = f.content || ''; }
+          pre.replaceWith(frame); webBtn.textContent = '💻 查看源码';
+        } else { frame.replaceWith(pre); webBtn.textContent = '🌐 网页效果'; }
+      };
+    }
+    return;
+  }
+  // word / pdf / md / txt
+  const bar = document.createElement('div'); bar.className = 'pv-bar';
+  const altType = f.type === 'pdf' ? 'word' : 'pdf';
+  const altText = f.type === 'pdf' ? '转存 Word' : '转存 PDF';
+  bar.innerHTML = `${(f.type === 'word' || f.type === 'pdf') ? `<button class="mini-btn" data-alt>${altText}</button>` : ''}<button class="mini-btn" data-cp>📋 复制全文</button>`;
+  const docEl = document.createElement('div'); docEl.className = 'doc'; docEl.innerHTML = md(f.content || '');
+  container.append(bar, docEl);
+  bar.querySelector('[data-cp]').onclick = async () => { try { await navigator.clipboard.writeText(f.content || ''); toast('📋 已复制全文'); } catch {} };
+  const altBtn = bar.querySelector('[data-alt]');
+  if (altBtn) altBtn.onclick = async () => {
+    altBtn.disabled = true; altBtn.textContent = '生成中…';
+    try {
+      const blob = await buildFileBlob(f, altType);
+      const ext = FMT_META[altType].ext;
+      download(blob, cleanFn(f.filename) + ext);
+    } catch (e) { toast('❌ ' + e.message); }
+    altBtn.disabled = false; altBtn.textContent = altText;
+  };
+}
+
+/* ======================== 页面渲染与交互流程 ======================== */
+function lock(v){
+  state.busy = v;
+  document.querySelectorAll('[data-lock]').forEach(b => b.disabled = v);
+}
+
+function renderJobBar(){
+  const wrap = $('#jobBarWrap');
+  if (!state.id) { wrap.innerHTML = ''; return; }
+  wrap.innerHTML = `<div class="job-bar">
+    <div class="job-bar-l"><b>📋 ${esc(state.title || '实训作业')}</b><span>素材 ${state.materials.length} 份 · 已同步到账号记录</span></div>
+    <div class="job-bar-r"><button class="mini-btn" id="viewReqBtn">查看要求</button></div>
+  </div>`;
+  $('#viewReqBtn').onclick = () => {
+    $('#reqModalBody').textContent = `【作业要求】\n${state.requirement}\n\n【已提交素材】\n` +
+      (state.materials.length ? state.materials.map((m, i) => `${i + 1}. ${m.name}\n${clip(m.content, 600)}`).join('\n\n') : '（无）');
+    $('#reqMask').classList.add('show');
+  };
+}
+
+/* 初始表单卡 */
+function startFresh(){
+  if (state.busy) return toast('正在制作中，请稍候');
+  resetState();
+  setStep(0);
+  renderJobBar();
+  $('#feed').innerHTML = `
+    <article class="post" id="startCard">
+      <div class="hero">
+        <h1>📚 交要求与素材，直接拿成品</h1>
+        <p>自动识别作业需要的文档格式，省去繁琐过程，直接交付可提交文件</p>
+        <div class="fmt-strip">
+          <span class="fmt-pill">📘 Word</span><span class="fmt-pill">📕 PDF</span>
+          <span class="fmt-pill">📗 Excel</span><span class="fmt-pill">📙 PPT</span>
+          <span class="fmt-pill">💻 代码/网页</span>
+        </div>
+      </div>
+      <div class="post-body">
+        <label class="lbl">📝 作业要求 <em>必填 · 写清需要什么文档格式</em></label>
+        <textarea class="inp" id="reqInput" rows="5" placeholder="例：提交一份不少于 3000 字的 PDF 实训报告 + 一份 Excel 实验数据统计表（含汇总公式）；或：做一份 10 页答辩 PPT……"></textarea>
+        <div class="drop" data-target="req">📎 上传作业要求文件（docx / pdf / xlsx / txt / md）</div>
+        <input type="file" id="reqFile" class="hidden" multiple accept=".txt,.md,.docx,.pdf,.xlsx,.xls,.csv,.json,.html,.js,.py,.java,.c,.cpp,.sql" />
+
+        <label class="lbl">🗂️ 已有素材 <em>可选，缺的素材后面可补交或直接补齐</em></label>
+        <textarea class="inp" id="matInput" rows="3" placeholder="粘贴实验数据、资料、代码、个人信息等已有素材……"></textarea>
+        <div class="drop" data-target="mat">📎 上传素材文件（可多选，支持 Word / PDF / Excel / 代码等）</div>
+        <input type="file" id="matFile" class="hidden" multiple />
+        <div class="chips" id="matChips"></div>
+
+        <button class="btn btn-ig" id="startBtn" data-lock>📦 提交，制作成品</button>
+      </div>
+    </article>`;
+
+  const reqTa = $('#reqInput');
+  reqTa.addEventListener('input', () => setStep(reqTa.value.trim() ? 1 : 0));
+  bindDrop(document.querySelector('.drop[data-target=req]'), $('#reqFile'), async files => {
+    for (const f of files) {
+      try { const t = await readFile(f); reqTa.value += (reqTa.value ? '\n\n' : '') + `【${f.name}】\n` + clip(t); setStep(1); toast('已读取 ' + f.name); }
+      catch (e) { toast('❌ ' + e.message); }
+    }
+  });
+  bindDrop(document.querySelector('.drop[data-target=mat]'), $('#matFile'), async files => {
+    for (const f of files) {
+      try { state.materials.push({ name: f.name, content: clip(await readFile(f)) }); renderChips(); }
+      catch (e) { toast('❌ ' + e.message); }
+    }
+  });
+  $('#startBtn').onclick = onStart;
+}
+
+function renderChips(){
+  const el = $('#matChips'); if (!el) return;
+  el.innerHTML = state.materials.map((m, i) =>
+    `<span class="chip">📄 <span>${esc(m.name)}</span><button data-i="${i}">×</button></span>`).join('');
+  el.querySelectorAll('button').forEach(b => b.onclick = () => { state.materials.splice(+b.dataset.i, 1); renderChips(); });
+}
+
+/* 第 1 步：提交 */
+async function onStart(){
   if (state.busy) return;
   const req = $('#reqInput').value.trim();
   if (!req) { toast('请先填写作业要求 📝'); $('#reqInput').focus(); return; }
-  if (!cfg().key) { openSettings(); toast('先填写 DeepSeek API Key 哦'); return; }
-  state.requirement = req;
+  if (!currentAcct) { openAcctModal(); toast('请先用 DeepSeek API Key 登录账号'); return; }
   const pasted = $('#matInput').value.trim();
-  if (pasted) { state.materials.push({ name: '粘贴的素材', content: clip(pasted) }); $('#matInput').value = ''; renderChips(); }
+  if (pasted) state.materials.push({ name: '文字素材', content: clip(pasted) });
 
-  card(`<div class="post-body right"><div class="bubble me">作业要求已提交 ✅\n素材 ${state.materials.length} 份</div></div>`, true);
-  $('#startCard').querySelectorAll('textarea,input,.drop').forEach(e => e.style.pointerEvents = 'none');
-  $('#startBtn').classList.add('hidden');
-  await analyze();
-};
+  state.id = 'job_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+  state.createdAt = Date.now();
+  state.requirement = req;
+  state.title = req.replace(/\s+/g, ' ').slice(0, 22);
 
-/* ============ 第 2 步：分析缺什么素材 ============ */
-async function analyze(){
+  // 直接隐藏起始输入表单，不留过程卡片
+  $('#feed').innerHTML = '';
+  renderJobBar();
+  await analyzeAndProceed();
+}
+
+/* 第 2 步：静默分析格式与缺漏素材 */
+function makeLoadingCard(title, sub, badges = []){
+  const el = document.createElement('article');
+  el.className = 'post';
+  el.innerHTML = `<div class="making">
+    <div class="making-ring"><div></div></div>
+    <h3>${esc(title)}</h3>
+    <p>${esc(sub)}</p>
+    ${badges.length ? `<div class="chips" style="justify-content:center;margin-top:12px">${badges.map(b => `<span class="chip">${esc(b)}</span>`).join('')}</div>` : ''}
+  </div>`;
+  $('#feed').appendChild(el);
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  return el;
+}
+
+async function analyzeAndProceed(){
   lock(true); setStep(2);
-  const ld = loading('正在检查你的素材够不够…');
+  const ld = makeLoadingCard('正在检查要求与素材…', '自动识别所需文档格式');
   try {
     const raw = await callDeepSeek([
       { role: 'system', content: ANALYZE_SYS },
       { role: 'user', content: buildTaskText() }
-    ], { json: true });
+    ], { json: true, maxTokens: 2048 });
     const r = parseJSON(raw);
     ld.remove();
     state.rounds++;
+    if (r.title) state.title = r.title;
+    if (Array.isArray(r.deliverables) && r.deliverables.length) {
+      state.deliverablePlan = r.deliverables.map(d => ({ type: normType(d.type), filename: d.filename || state.title, desc: d.desc || '' }));
+    } else if (!state.deliverablePlan.length) {
+      state.deliverablePlan = [{ type: 'word', filename: state.title || '实训作业', desc: '' }];
+    }
+    renderJobBar();
+
     const missing = (r.missing || []).filter(m => m && m.name);
-    if (!missing.length || state.rounds > 4) {
-      card(`<div class="post-body">
-        <p><b>📌 我的理解：</b>${esc(r.understanding || '')}</p>
-        <p style="margin-top:8px">🎉 ${esc(state.rounds > 4 && missing.length ? '剩余素材我直接帮你补齐～' : (r.message || '素材已经齐了！'))} 马上开始生成作业…</p></div>`);
+    if (!missing.length || state.rounds > 3) {
       if (missing.length) state.toGenerate.push(...missing.map(m => ({ name: m.name, detail: m.detail || '' })));
+      state.missingData = null;
       lock(false);
-      await generate();
+      await generateDeliverables();
     } else {
-      showMissing(r, missing);
+      state.stage = 'missing';
+      state.missingData = missing;
+      saveCurrentSession();
+      renderMissingCard(missing);
       lock(false);
     }
   } catch (e) {
     ld.remove(); lock(false);
-    const el = card(`<div class="err">❌ ${esc(e.message)}</div><div class="post-body"><button class="btn btn-blue" data-lock>重试</button></div>`);
-    el.querySelector('button').onclick = () => { el.remove(); analyze(); };
+    const el = document.createElement('article'); el.className = 'post';
+    el.innerHTML = `<div class="err">❌ ${esc(e.message)}</div><div class="post-body"><button class="btn btn-blue" data-lock>重试</button></div>`;
+    el.querySelector('button').onclick = () => { el.remove(); analyzeAndProceed(); };
+    $('#feed').appendChild(el);
   }
 }
 
-/* ============ 第 3 步：提示补交素材 / AI 生成 ============ */
-function showMissing(r, missing){
-  setStep(3);
+/* 第 3 步：简洁的补交素材卡（无多余分析说教） */
+function renderMissingCard(missing){
+  setStep(2);
+  const fmts = state.deliverablePlan.map(d => `${fmtLabel(d.type)}：${d.filename}`);
   const items = missing.map((m, i) => {
     const ai = m.suggest === 'ai';
     return `<div class="miss ${ai ? 'gen' : ''}" data-i="${i}">
-      <div class="miss-top"><h4>${i + 1}. ${esc(m.name)}</h4><span class="tag ${ai ? 'ai' : 'user'}">${ai ? 'AI 可生成' : '建议你提供'}</span></div>
+      <div class="miss-top"><h4>${i + 1}. ${esc(m.name)}</h4><span class="tag ${ai ? 'ai' : 'user'}">${ai ? '可直接补齐' : '建议补充'}</span></div>
       <p>${esc(m.detail || '')}</p>
-      <textarea class="inp" placeholder="有这个素材？粘贴到这里，或上传文件 ↓"></textarea>
+      <textarea class="inp" placeholder="有就粘贴到这里，或下方上传文件"></textarea>
       <span class="mini-up">📎 上传文件</span><input type="file" class="hidden" multiple />
       <div class="chips"></div>
-      <label class="toggle"><input type="checkbox" ${ai ? 'checked' : ''} /><span class="sw"></span>我没有这个素材，让 AI 帮我生成</label>
+      <label class="toggle"><input type="checkbox" ${ai ? 'checked' : ''} /><span class="sw"></span>没有此素材，直接补齐</label>
     </div>`;
   }).join('');
 
-  const el = card(`<div class="post-body">
-      <p><b>📌 我的理解：</b>${esc(r.understanding || '')}</p>
-      ${(r.provided || []).length ? `<div class="chips" style="margin:8px 0">${r.provided.map(p => `<span class="chip">✅ <span>${esc(p)}</span></span>`).join('')}</div>` : ''}
-      <p style="margin-top:8px">${esc(r.message || '')}</p>
-      <p style="margin-top:6px"><b>🧩 还缺这些素材：</b>有的话请继续交给我，没有就打开开关，我来帮你生成 👇</p>
+  const el = document.createElement('article'); el.className = 'post';
+  el.innerHTML = `<div class="post-head"><div class="post-head-l"><div class="avatar"><div>🧩</div></div>
+      <div class="who">补充素材<span>有就继续交，没有直接补齐出成品</span></div></div></div>
+    <div class="post-body">
+      <div class="chips" style="margin-top:0;margin-bottom:8px">${fmts.map(x => `<span class="chip">📄 <span>将生成 ${esc(x)}</span></span>`).join('')}</div>
       ${items}
       <div class="btn-row">
-        <button class="btn btn-ghost" data-lock data-act="allgen">全部没有，直接生成</button>
-        <button class="btn btn-blue" data-lock data-act="submit">提交素材，继续 →</button>
-      </div></div>`);
+        <button class="btn btn-ghost" data-lock data-act="allgen">都没有，直接出成品</button>
+        <button class="btn btn-ig" style="margin-top:0" data-lock data-act="submit">提交并出成品 →</button>
+      </div>
+    </div>`;
+  $('#feed').appendChild(el);
+  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
   const files = missing.map(() => []);
   el.querySelectorAll('.miss').forEach(box => {
@@ -527,153 +1445,278 @@ function showMissing(r, missing){
   el.querySelector('[data-act=allgen]').onclick = async () => {
     if (state.busy) return;
     state.toGenerate.push(...missing.map(m => ({ name: m.name, detail: m.detail || '' })));
-    finishMissing(el, '这些素材我都没有，请帮我生成 🙏');
-    await generate();
+    state.missingData = null;
+    el.remove();
+    await generateDeliverables();
   };
   el.querySelector('[data-act=submit]').onclick = async () => {
     if (state.busy) return;
-    let added = 0, gen = 0, empty = [];
+    let added = 0, empty = [];
     el.querySelectorAll('.miss').forEach(box => {
       const i = +box.dataset.i, m = missing[i];
       const cb = box.querySelector('input[type=checkbox]'), txt = box.querySelector('textarea').value.trim();
-      if (cb.checked) { state.toGenerate.push({ name: m.name, detail: m.detail || '' }); gen++; return; }
+      if (cb.checked) { state.toGenerate.push({ name: m.name, detail: m.detail || '' }); return; }
       if (txt) { state.materials.push({ name: m.name, content: clip(txt) }); added++; }
-      files[i].forEach(f => { state.materials.push({ name: `${m.name} - ${f.name}`, content: f.content }); added++; });
+      files[i].forEach(f => { state.materials.push({ name: `${m.name}-${f.name}`, content: f.content }); added++; });
       if (!txt && !files[i].length) empty.push(m.name);
     });
-    if (empty.length) { toast(`「${empty[0]}」还没提交素材，没有的话请打开“让 AI 生成”开关`, 3200); return; }
-    finishMissing(el, `补充素材 ${added} 份` + (gen ? `，${gen} 项请 AI 生成` : ''));
-    if (added) await analyze();   // 有新素材 → 再检查一遍还缺不缺
-    else await generate();        // 全部交给 AI 生成
+    if (empty.length) { toast(`「${empty[0]}」尚未补充，没有请打开“直接补齐”开关`, 3000); return; }
+    state.missingData = null;
+    el.remove();
+    if (added) await analyzeAndProceed();
+    else await generateDeliverables();
   };
 }
-function finishMissing(el, msg){
-  el.querySelectorAll('textarea,input,button,.mini-up').forEach(e => { e.disabled = true; e.style.pointerEvents = 'none'; });
-  el.querySelector('.btn-row').remove();
-  card(`<div class="post-body right"><div class="bubble me">${esc(msg)}</div></div>`, true);
-}
 
-/* ============ 第 4 步：生成作业 ============ */
-async function generate(feedback){
-  lock(true); setStep(4);
-  if (!feedback) state.history = [
-    { role: 'system', content: WRITE_SYS },
-    { role: 'user', content: buildTaskText() + '\n\n现在直接输出这份作业的完整成品文档。' }
-  ];
-  else state.history.push({ role: 'user', content: '请根据以下修改意见，直接输出修改后的完整成品文档（只要文档正文，不要解释改了什么）：\n' + feedback });
+/* 第 4 步：静默制作成品，直接交付成品文件卡 */
+async function generateDeliverables(feedback, extraMats = []){
+  lock(true); setStep(3);
+  if (!feedback) {
+    state.history = [
+      { role: 'system', content: WRITE_SYS },
+      { role: 'user', content: buildTaskText() + '\n\n请直接输出符合要求的完整成品 JSON（files 数组）。' }
+    ];
+  } else {
+    let msg = `售后修改要求：\n${feedback}`;
+    if (extraMats.length) {
+      extraMats.forEach(m => state.materials.push(m));
+      msg += '\n\n补充素材：\n' + extraMats.map(m => `--- ${m.name} ---\n${m.content}`).join('\n\n');
+    }
+    msg += '\n\n请按修改要求更新成品，直接输出完整的最新 JSON（files 数组），不要任何说明文字。';
+    state.history.push({ role: 'user', content: msg });
+  }
 
-  const genList = state.toGenerate.length ? `<div class="chips" style="padding:0 14px 8px">${state.toGenerate.map(g => `<span class="chip ai">✨ <span>已补齐：${esc(g.name)}</span></span>`).join('')}</div>` : '';
-  const el = card(`${feedback ? '' : genList}
-    <div class="thinking"></div>
-    <div class="doc"><div class="loader"><span class="dots"><span></span><span></span><span></span></span>正在${feedback ? '修改' : '创作'}成品文档…</div></div>
-    <div class="actions hidden">
-      <button class="icon-btn heart" title="喜欢">🤍</button>
-      <button class="icon-btn" data-a="copy" title="复制">📋</button>
-      <button class="icon-btn" data-a="word" title="下载 Word">📄</button>
-      <button class="icon-btn" data-a="md" title="下载 Markdown">⬇️</button>
-      <span class="sp"></span>
-      <button class="icon-btn" data-a="redo" title="重新生成">🔄</button>
-    </div>
-    <div class="caption hidden"></div>
-    <div class="post-body hidden dl-big"><button class="btn btn-ig" style="margin-top:0" data-a="word2">📄 下载 Word 文档（可直接提交）</button>
-      <button class="btn btn-ghost" style="width:100%;margin-top:8px" data-a="after">💬 成品售后 · 需要修改？继续沟通</button></div>
-    <div class="after-box hidden" style="padding:0 14px 10px"><div class="chips">
-      <span class="chip qk" style="cursor:pointer">字数再多一点</span><span class="chip qk" style="cursor:pointer">语言更口语化</span><span class="chip qk" style="cursor:pointer">更正式规范</span><span class="chip qk" style="cursor:pointer">总结写得更有深度</span><span class="chip qk" style="cursor:pointer">加更多代码/数据</span>
-    </div></div>
-    <div class="composer hidden"><input placeholder="💬 告诉我哪里要改，例如：第三部分再详细一点" /><button data-lock>发送</button></div>`);
+  const badges = feedback ? ['按售后意见更新成品'] : state.deliverablePlan.map(d => `${fmtLabel(d.type)} · ${d.filename}`);
+  const ld = makeLoadingCard(feedback ? '正在按反馈修改成品…' : '正在制作成品文档…', '完成后直接交付可下载文件', badges);
 
-  const doc = el.querySelector('.doc'), think = el.querySelector('.thinking');
-  let text = '', thinking = '', raf = 0;
-  const paint = () => { raf = 0; doc.innerHTML = md(text); };
   try {
-    text = await callDeepSeek(state.history, {
-      stream: true,
-      onDelta: (c, r) => {
-        if (r) { thinking += r; think.style.display = 'block'; think.textContent = '💭 思考中：' + thinking.slice(-600); think.scrollTop = think.scrollHeight; }
-        if (c) { text += c; think.style.display = 'none'; if (!raf) raf = requestAnimationFrame(paint); }
-      }
-    });
-    if (raf) cancelAnimationFrame(raf);
-    if (!text.trim()) throw new Error('AI 没有返回内容，请重试');
-    doc.innerHTML = md(text); think.style.display = 'none';
-    state.output = text;
-    state.history.push({ role: 'assistant', content: text });
-    const words = text.replace(/\s|[#*`>|\-]/g, '').length;
-    el.querySelector('.caption').textContent = `✅ 成品文档已完成 · 约 ${words} 字`;
-    ['.actions', '.caption', '.dl-big'].forEach(s => el.querySelector(s).classList.remove('hidden'));
-    bindActions(el, text);
-    toast('🎉 成品文档已完成，可直接下载 Word');
+    const raw = await callDeepSeek(state.history, { json: true, allowThink: true, maxTokens: 16384 });
+    ld.remove();
+    const files = normalizeDeliverables(raw);
+    state.history.push({ role: 'assistant', content: JSON.stringify({ files }) });
+    const version = state.events.filter(e => e.type === 'deliver').length + 1;
+    const ev = { type: 'deliver', version, files, time: Date.now() };
+    state.events.push(ev);
+    state.stage = 'done';
+    // 关闭上一版的售后按钮，始终只在最新版展示售后入口
+    document.querySelectorAll('.after-wrap').forEach(x => x.remove());
+    saveCurrentSession();
+    renderDeliverCard(ev, true);
+    toast(`🎉 成品 V${version} 已就绪，可直接下载`);
   } catch (e) {
-    think.style.display = 'none';
+    ld.remove();
     if (feedback) state.history.pop();
-    doc.innerHTML = (text ? md(text) : '') + `<p class="err" style="padding:0">❌ ${esc(e.message)}</p>`;
-    const b = document.createElement('button'); b.className = 'btn btn-blue'; b.textContent = '重试'; b.setAttribute('data-lock', '');
-    b.onclick = () => { el.remove(); generate(feedback); };
-    doc.appendChild(b);
+    const el = document.createElement('article'); el.className = 'post';
+    el.innerHTML = `<div class="err">❌ ${esc(e.message)}</div><div class="post-body"><button class="btn btn-blue" data-lock>重试</button></div>`;
+    el.querySelector('button').onclick = () => { el.remove(); generateDeliverables(feedback, []); };
+    $('#feed').appendChild(el);
   }
   lock(false);
 }
 
-function bindActions(el, text){
-  const heart = el.querySelector('.heart');
-  const like = () => { heart.textContent = heart.textContent === '🤍' ? '❤️' : '🤍'; heart.classList.remove('on'); void heart.offsetWidth; heart.classList.add('on'); };
-  heart.onclick = like;
-  el.querySelector('.doc').ondblclick = () => { if (heart.textContent === '🤍') like(); };
-  el.querySelector('[data-a=copy]').onclick = async () => {
-    try { await navigator.clipboard.writeText(text); toast('📋 已复制 Markdown'); }
-    catch { toast('复制失败，请手动选择复制'); }
+/* 渲染成品交付卡 */
+function renderDeliverCard(ev, isLatest){
+  const files = ev.files || [];
+  const el = document.createElement('article'); el.className = 'post';
+  const fileRows = files.map((f, idx) => {
+    const m = FMT_META[f.type] || FMT_META.word;
+    const fn = fullFileName(f);
+    return `<div class="file-item" data-idx="${idx}">
+      <div class="file-row">
+        <div class="f-icon ${m.cls}">${m.short}</div>
+        <div class="f-info">
+          <div class="f-name" title="${esc(fn)}">${esc(fn)}</div>
+          <div class="f-meta">${m.label} 成品 · ${fileSummary(f)}</div>
+        </div>
+        <div class="f-acts">
+          <button class="f-btn pv">👁 预览</button>
+          <button class="f-btn dl">⬇ 下载</button>
+        </div>
+      </div>
+      <div class="f-preview hidden"></div>
+    </div>`;
+  }).join('');
+
+  const mainDlText = files.length > 1
+    ? `📦 打包下载全部成品（共 ${files.length} 份 .zip）`
+    : `⬇️ 下载成品（${fullFileName(files[0] || { type: 'word', filename: state.title })}）`;
+
+  el.innerHTML = `
+    <div class="post-head">
+      <div class="post-head-l">
+        <div class="avatar"><div>📦</div></div>
+        <div class="who">成品已交付<span>${fmtTime(ev.time)} · 共 ${files.length} 份文件</span></div>
+      </div>
+      <span class="ver-badge">V${ev.version}</span>
+    </div>
+    <div class="file-list">${fileRows}</div>
+    <div class="post-body">
+      <button class="btn btn-ig" style="margin-top:0" data-dl-all>${esc(mainDlText)}</button>
+      ${isLatest ? `<div class="after-wrap">
+        <button class="btn btn-ghost" style="width:100%;margin-top:8px" data-after>💬 成品售后 · 需要修改？继续沟通</button>
+      </div>` : ''}
+    </div>
+    ${isLatest ? `<div class="after-panel hidden">
+      <div style="font-size:12.5px;font-weight:600;color:var(--sub)">告诉我要怎么改（支持修改内容、增删章节、切换/新增 PDF/Excel/PPT 格式）：</div>
+      <div class="chips">
+        <span class="chip qk">字数再扩充一点</span>
+        <span class="chip qk">改成更正式的学术表达</span>
+        <span class="chip qk">增加一份 PDF 版本</span>
+        <span class="chip qk">补充一份 Excel 统计表</span>
+        <span class="chip qk">补充一份汇报 PPT</span>
+      </div>
+      <div class="chips extra-chips"></div>
+      <div class="composer">
+        <button class="mini-btn" style="padding:4px 8px" data-add-mat title="补充新素材">📎</button>
+        <input type="file" class="hidden extra-fi" multiple />
+        <input class="fb-inp" placeholder="💬 输入修改要求，回车发送…" />
+        <button class="send" data-lock>发送</button>
+      </div>
+    </div>` : ''}`;
+
+  $('#feed').appendChild(el);
+  if (isLatest) setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+
+  // 单个文件预览与下载
+  el.querySelectorAll('.file-item').forEach(item => {
+    const f = files[+item.dataset.idx];
+    const pvBtn = item.querySelector('.pv'), dlBtn = item.querySelector('.dl'), pvBox = item.querySelector('.f-preview');
+    let rendered = false;
+    pvBtn.onclick = () => {
+      const open = pvBox.classList.toggle('hidden');
+      pvBtn.textContent = open ? '👁 预览' : '收起';
+      if (!open && !rendered) { renderFilePreview(f, pvBox); rendered = true; }
+    };
+    dlBtn.onclick = async () => {
+      dlBtn.disabled = true; const old = dlBtn.textContent; dlBtn.textContent = '生成中';
+      try { download(await buildFileBlob(f), fullFileName(f)); }
+      catch (e) { toast('❌ ' + e.message); }
+      dlBtn.disabled = false; dlBtn.textContent = old;
+    };
+  });
+
+  // 主下载按钮（单文件直下 / 多文件打包 ZIP）
+  const mainBtn = el.querySelector('[data-dl-all]');
+  mainBtn.onclick = async () => {
+    mainBtn.disabled = true; const old = mainBtn.textContent; mainBtn.textContent = '正在生成文件…';
+    try {
+      if (files.length === 1) {
+        download(await buildFileBlob(files[0]), fullFileName(files[0]));
+      } else {
+        if (!window.JSZip) throw new Error('打包组件加载中，请单独下载或稍候重试');
+        const zip = new JSZip();
+        const used = new Set();
+        for (const f of files) {
+          let name = fullFileName(f), n = 2;
+          while (used.has(name)) { const dot = name.lastIndexOf('.'); name = dot > 0 ? `${name.slice(0, dot)}_${n++}${name.slice(dot)}` : `${name}_${n++}`; }
+          used.add(name);
+          zip.file(name, await buildFileBlob(f));
+        }
+        download(await zip.generateAsync({ type: 'blob' }), cleanFn(state.title || '实训作业成品') + '.zip');
+      }
+      toast('✅ 已开始下载');
+    } catch (e) { toast('❌ ' + e.message); }
+    mainBtn.disabled = false; mainBtn.textContent = old;
   };
-  el.querySelector('[data-a=md]').onclick = () => download(new Blob([text], { type: 'text/markdown;charset=utf-8' }), docName() + '.md');
-  el.querySelector('[data-a=word]').onclick = () => {
-    const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
-<head><meta charset="utf-8"><title>实训作业</title><style>
-body{font-family:"宋体",SimSun,serif;font-size:12pt;line-height:1.6}h1{font-size:18pt;text-align:center}h2{font-size:15pt}h3{font-size:13pt}
-table{border-collapse:collapse}td,th{border:1px solid #000;padding:4px 6px}pre{background:#f5f5f5;padding:8px;font-family:Consolas,monospace;font-size:10pt}
-</style></head><body>${md(text)}</body></html>`;
-    download(new Blob(['\ufeff' + html], { type: 'application/msword' }), docName() + '.doc');
-  };
-  el.querySelector('[data-a=word2]').onclick = () => el.querySelector('[data-a=word]').click();
-  const docName = () => ((text.match(/^#\s+(.+)$/m) || [])[1] || '实训作业').replace(/[\\/:*?"<>|#*`]/g, '').trim().slice(0, 40) || '实训作业';
-  el.querySelector('[data-a=redo]').onclick = () => {
-    if (state.busy) return;
-    state.history.pop(); // 去掉上一版 assistant
-    const last = state.history[state.history.length - 1];
-    if (last && last.role === 'user' && last.content.startsWith('请根据以下修改意见')) {
-      const fb = state.history.pop().content.split('\n').slice(1).join('\n');
-      generate(fb);
-    } else generate();
-  };
-  const inp = el.querySelector('.composer input'), send = el.querySelector('.composer button');
-  const go = () => {
-    const v = inp.value.trim(); if (!v || state.busy) return;
-    el.querySelector('.composer').remove(); el.querySelector('.after-box').remove(); el.querySelector('[data-a=after]').remove();
-    card(`<div class="post-body right"><div class="bubble me">${esc(v)}</div></div>`, true);
-    generate(v);
-  };
-  send.onclick = go;
-  el.querySelector('[data-a=after]').onclick = () => {
-    el.querySelector('.after-box').classList.remove('hidden');
-    el.querySelector('.composer').classList.remove('hidden');
-    el.querySelector('[data-a=after]').classList.add('hidden');
-    inp.focus();
-  };
-  el.querySelectorAll('.qk').forEach(c => c.onclick = () => { inp.value = inp.value ? inp.value + '；' + c.textContent : c.textContent; inp.focus(); });
-  inp.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) go(); };
-}
-function download(blob, name){
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
-  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+
+  // 成品售后交互
+  if (isLatest) {
+    const afterBtn = el.querySelector('[data-after]');
+    const panel = el.querySelector('.after-panel');
+    const inp = panel.querySelector('.fb-inp');
+    const send = panel.querySelector('.send');
+    const fi = panel.querySelector('.extra-fi');
+    const extraChips = panel.querySelector('.extra-chips');
+    const extraMats = [];
+
+    afterBtn.onclick = () => {
+      panel.classList.remove('hidden');
+      afterBtn.classList.add('hidden');
+      inp.focus();
+      panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+    panel.querySelectorAll('.qk').forEach(c => c.onclick = () => {
+      inp.value = inp.value ? inp.value + '；' + c.textContent : c.textContent;
+      inp.focus();
+    });
+    panel.querySelector('[data-add-mat]').onclick = () => fi.click();
+    fi.onchange = async () => {
+      for (const f of fi.files) {
+        try { extraMats.push({ name: f.name, content: clip(await readFile(f)) }); }
+        catch (e) { toast('❌ ' + e.message); }
+      }
+      fi.value = '';
+      extraChips.innerHTML = extraMats.map(m => `<span class="chip">📎 <span>${esc(m.name)}</span></span>`).join('');
+    };
+
+    const submitFeedback = () => {
+      const v = inp.value.trim();
+      if (!v || state.busy) return;
+      panel.remove();
+      el.querySelector('.after-wrap')?.remove();
+      const fbEv = { type: 'feedback', text: v, mats: extraMats.map(m => m.name), time: Date.now() };
+      state.events.push(fbEv);
+      saveCurrentSession();
+      renderFeedbackBubble(fbEv);
+      generateDeliverables(v, extraMats);
+    };
+    send.onclick = submitFeedback;
+    inp.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) submitFeedback(); };
+  }
 }
 
-/* ============ 新作业 ============ */
-$('#resetBtn').onclick = () => {
-  if (state.busy) return toast('正在处理中，请稍候');
-  if (state.requirement && !confirm('开始新作业？当前内容将被清空')) return;
-  location.reload();
-};
+function renderFeedbackBubble(ev){
+  const row = document.createElement('div'); row.className = 'fb-row';
+  const matTxt = ev.mats?.length ? `\n📎 附素材：${ev.mats.join('、')}` : '';
+  row.innerHTML = `<div class="bubble">${esc(ev.text + matTxt)}<small>售后修改 · ${fmtTime(ev.time)}</small></div>`;
+  $('#feed').appendChild(row);
+  row.scrollIntoView({ behavior: 'smooth', block: 'end' });
+}
 
-/* 首次打开提示设置 Key */
-if (!cfg().key) setTimeout(() => toast('👋 首次使用请先点右上角 ⚙️ 填写 DeepSeek API Key', 3500), 600);
+/* 从历史记录恢复整个作业（可继续下载 & 成品售后） */
+function restoreSession(rec){
+  state = {
+    id: rec.id,
+    title: rec.title,
+    createdAt: rec.createdAt,
+    requirement: rec.requirement || '',
+    materials: rec.materials || [],
+    toGenerate: rec.toGenerate || [],
+    deliverablePlan: rec.deliverablePlan || [],
+    rounds: rec.rounds || 1,
+    stage: rec.stage || 'done',
+    missingData: rec.missingData || null,
+    history: rec.history || [],
+    events: rec.events || [],
+    busy: false
+  };
+  $('#feed').innerHTML = '';
+  renderJobBar();
+  const delivers = state.events.filter(e => e.type === 'deliver');
+  const lastVer = delivers.length ? delivers[delivers.length - 1].version : 0;
+  for (const ev of state.events) {
+    if (ev.type === 'deliver') renderDeliverCard(ev, ev.version === lastVer);
+    else if (ev.type === 'feedback') renderFeedbackBubble(ev);
+  }
+  if (state.stage === 'missing' && state.missingData) {
+    renderMissingCard(state.missingData);
+  } else {
+    setStep(3);
+  }
+  toast(`已载入：${state.title}`);
+}
+
+/* ======================== 启动初始化 ======================== */
+$('#newBtn').onclick = startFresh;
+$('#logoBtn').onclick = startFresh;
+
+(async function init(){
+  const savedKey = localStorage.getItem('sx_key');
+  if (savedKey) await loginWithKey(savedKey);
+  else updateAcctUI();
+  startFresh();
+  if (!currentAcct) setTimeout(() => toast('👋 点右上角「🔑 登录」输入 DeepSeek API Key，即拥有独立账号记录', 3600), 500);
+})();
 </script>
 </body>
 </html>

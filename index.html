@@ -619,6 +619,8 @@ $('#acctSave').onclick = async () => {
 
 function openHistory(){
   if (!currentAcct) { openAcctModal(); toast('请先登录 API Key 账号查看历史记录'); return; }
+  const list = getSessions();
+  if (list.some(rec => healSessionRecord(rec))) putSessions(list);
   $('#histAcctInfo').textContent = `${currentAcct.nick} (${currentAcct.mask})`;
   renderHistList();
   $('#histMask').classList.add('show');
@@ -827,18 +829,133 @@ function parseJSONSafe(text){
   let s = String(text || '').trim();
   const tryP = str => {
     try { return JSON.parse(str); } catch {}
-    // 修复尾随逗号
     try { return JSON.parse(str.replace(/,\s*([}\]])/g, '$1')); } catch {}
     return null;
   };
   let r = tryP(s); if (r !== null) return r;
   const m = s.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  if (m) { r = tryP(m[1].trim()); if (r !== null) return r; }
+  if (m) {
+    const inner = m[1].trim();
+    r = tryP(inner); if (r !== null) return r;
+    s = inner;
+  }
   const a1 = s.indexOf('{'), b1 = s.lastIndexOf('}');
-  if (a1 >= 0 && b1 > a1) { r = tryP(s.slice(a1, b1 + 1)); if (r !== null) return r; }
+  if (a1 >= 0 && b1 > a1) {
+    const sub = s.slice(a1, b1 + 1);
+    r = tryP(sub); if (r !== null) return r;
+    r = tryP(repairJSONText(sub)); if (r !== null) return r;
+  }
   const a2 = s.indexOf('['), b2 = s.lastIndexOf(']');
-  if (a2 >= 0 && b2 > a2) { r = tryP(s.slice(a2, b2 + 1)); if (r !== null) return r; }
+  if (a2 >= 0 && b2 > a2) {
+    const sub = s.slice(a2, b2 + 1);
+    r = tryP(sub); if (r !== null) return r;
+    r = tryP(repairJSONText(sub)); if (r !== null) return r;
+  }
   return null;
+}
+
+/* 修复常见大模型 JSON 语法问题：公式内未转义双引号、字符串内裸换行、尾随逗号、注释 */
+function repairJSONText(src){
+  let s = String(src || '').replace(/^\uFEFF/, '').trim();
+  // 去掉行首 // 注释（不在字符串内时）并统一替换字符串内裸换行/未转义公式引号
+  let out = '', inStr = false, escNext = false, inFormula = false, paren = 0;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (!inStr) {
+      if (ch === '"') {
+        inStr = true;
+        inFormula = s[i + 1] === '=';
+        paren = 0;
+        out += ch;
+      } else if (ch === '/' && s[i + 1] === '/') {
+        while (i < s.length && s[i] !== '\n') i++;
+      } else {
+        out += ch;
+      }
+      continue;
+    }
+    if (escNext) {
+      out += ch; escNext = false; continue;
+    }
+    if (ch === '\\') {
+      out += ch; escNext = true; continue;
+    }
+    if (ch === '\n') { out += '\\n'; continue; }
+    if (ch === '\r') { out += '\\r'; continue; }
+    if (ch === '\t') { out += '\\t'; continue; }
+    if (inFormula) {
+      if (ch === '(') paren++;
+      else if (ch === ')' && paren > 0) paren--;
+      if (ch === '"') {
+        // 如果公式括号未闭合，或后面不是 JSON 分隔符(, ] } :)，说明这是公式里的未转义引号
+        const rest = s.slice(i + 1).match(/^\s*([,\]\}:]|$)/);
+        if (paren > 0 || !rest) { out += '\\"'; continue; }
+      }
+    } else if (ch === '"') {
+      // 普通字符串内部出现未转义引号时（后面不紧跟 , ] } :）转义之
+      const after = s.slice(i + 1);
+      if (!/^\s*([,\]\}:]|$)/.test(after)) { out += '\\"'; continue; }
+    }
+    if (ch === '"') { inStr = false; inFormula = false; paren = 0; }
+    out += ch;
+  }
+  return out.replace(/,\s*([}\]])/g, '$1');
+}
+
+/* 针对被截断或严重损坏的 Excel JSON 抢救全部工作表与行数据 */
+function salvageExcelJSON(rawText){
+  const fixed = repairJSONText(rawText);
+  const full = parseJSONSafe(fixed);
+  if (full?.sheets && Array.isArray(full.sheets) && full.sheets.length) return full.sheets;
+  if (Array.isArray(full) && full.length && full[0]?.rows) return full;
+
+  // 逐段提取工作表名与完整行数组 [...]
+  const sheets = [];
+  const nameRe = /"name"\s*:\s*"((?:[^"\\]|\\.)*)"/g;
+  const nameMatches = [...fixed.matchAll(nameRe)];
+  const segments = nameMatches.length
+    ? nameMatches.map((m, idx) => ({
+        name: m[1].replace(/\\"/g, '"') || `工作表${idx + 1}`,
+        body: fixed.slice(m.index, idx + 1 < nameMatches.length ? nameMatches[idx + 1].index : fixed.length)
+      }))
+    : [{ name: '工作表1', body: fixed }];
+
+  for (const seg of segments) {
+    const rowsStart = seg.body.indexOf('"rows"');
+    const scanStr = rowsStart >= 0 ? seg.body.slice(rowsStart) : seg.body;
+    const arrStart = scanStr.indexOf('[');
+    if (arrStart < 0) continue;
+    const rows = [];
+    let i = arrStart + 1;
+    while (i < scanStr.length) {
+      while (i < scanStr.length && scanStr[i] !== '[' && scanStr[i] !== '}') i++;
+      if (i >= scanStr.length || scanStr[i] === '}') break;
+      // 扫描单个行数组 [...]
+      let depth = 0, inS = false, es = false, j = i;
+      for (; j < scanStr.length; j++) {
+        const c = scanStr[j];
+        if (inS) {
+          if (es) es = false;
+          else if (c === '\\') es = true;
+          else if (c === '"') inS = false;
+        } else {
+          if (c === '"') inS = true;
+          else if (c === '[') depth++;
+          else if (c === ']') { depth--; if (depth === 0) { j++; break; } }
+        }
+      }
+      if (depth === 0) {
+        const slice = scanStr.slice(i, j);
+        try {
+          const row = JSON.parse(slice);
+          if (Array.isArray(row)) rows.push(row);
+        } catch {}
+      }
+      i = j;
+    }
+    if (rows.length) sheets.push({ name: seg.name, rows });
+  }
+  return sheets.length ? sheets : null;
 }
 
 /* ======================== Prompt（多文件块协议：零 JSON 转义错误、不触发空白 bug） ======================== */
@@ -889,9 +1006,13 @@ const WRITE_SYS = `你是成品文档交付引擎，直接以作业作者本人�
 ...完整正文...
 <<<END_FILE>>>
 
-2) excel（块内只写合法 JSON，数字用数字类型，公式用 "=" 开头）：
+2) excel（每个工作表用 ### 工作表：表名 开头，下面直接写标准 Markdown 表格，不要用 JSON！数字直接写数字，公式直接用 "=" 开头，如 =SUM(C2:C10)、=IF(E2>=60,"及格","不及格")）：
 <<<FILE type="excel" name="成绩数据分析表">>>
-{"sheets":[{"name":"成绩统计","rows":[["学号","姓名","平时","期末","总评"],["202401","张三",88,92,"=C2*0.4+D2*0.6"],["平均分","","=AVERAGE(C2:C2)","=AVERAGE(D2:D2)","=AVERAGE(E2:E2)"]]}]}
+### 工作表：成绩统计
+| 学号 | 姓名 | 平时成绩 | 期末成绩 | 总评成绩 | 等级 |
+| --- | --- | --- | --- | --- | --- |
+| 202401 | 张三 | 88 | 92 | =C2*0.4+D2*0.6 | =IF(E2>=90,"优秀",IF(E2>=80,"良好","合格")) |
+| 平均分 | | =AVERAGE(C2:C2) | =AVERAGE(D2:D2) | =AVERAGE(E2:E2) | |
 <<<END_FILE>>>
 
 3) ppt（块内只写合法 JSON，一般 8-14 页）：
@@ -969,24 +1090,61 @@ function stripFence(s){
   const m = t.match(/^```[a-zA-Z0-9_-]*\s*\n([\s\S]*?)\n?```$/);
   return m ? m[1].trim() : t;
 }
+function splitPipeRow(line){
+  let l = line.trim();
+  if (l.startsWith('|')) l = l.slice(1);
+  if (l.endsWith('|') && !l.endsWith('\\|')) l = l.slice(0, -1);
+  const cells = [];
+  let cur = '';
+  for (let i = 0; i < l.length; i++) {
+    if (l[i] === '\\' && l[i + 1] === '|') { cur += '|'; i++; }
+    else if (l[i] === '|') { cells.push(cur.trim()); cur = ''; }
+    else cur += l[i];
+  }
+  cells.push(cur.trim());
+  return cells;
+}
 function mdTableToSheets(text){
   const sheets = [];
   const lines = String(text || '').split('\n');
-  let curTitle = '数据表', curRows = [];
+  let curTitle = '工作表1', curRows = [], hasSheetHead = false;
   const flush = () => { if (curRows.length) { sheets.push({ name: curTitle, rows: curRows }); curRows = []; } };
   for (const line of lines) {
     const l = line.trim();
-    const hm = l.match(/^#{1,3}\s+(.+)/);
-    if (hm) { flush(); curTitle = hm[1].replace(/[*`]/g, '').trim().slice(0, 25); continue; }
-    if (l.startsWith('|') && l.endsWith('|')) {
-      if (l.slice(1, -1).split('|').every(c => /^[\s:-]+$/.test(c))) continue;
-      curRows.push(l.slice(1, -1).split('|').map(c => c.trim()));
-    } else if (curRows.length && !l) { flush(); }
+    const sm = l.match(/^<{2,3}\s*SHEET\s+name=["']?([^"'>]+)["']?\s*>{2,3}$/i);
+    if (sm) { flush(); curTitle = sm[1].trim().slice(0, 28); hasSheetHead = true; continue; }
+    const hm = l.match(/^#{1,4}\s*(?:工作表\s*\d*\s*[:：]?\s*)?(.+)/);
+    if (hm) { flush(); curTitle = hm[1].replace(/[*`]/g, '').trim().slice(0, 28); hasSheetHead = true; continue; }
+    const looksPipe = (l.startsWith('|') && l.endsWith('|')) || (l.includes('|') && curRows.length > 0);
+    if (looksPipe) {
+      const cells = splitPipeRow(l);
+      if (cells.length && cells.every(c => /^[\s:-]+$/.test(c))) continue;
+      if (cells.some(c => c !== '')) curRows.push(cells);
+    } else if (curRows.length && !l && !hasSheetHead) {
+      flush();
+    } else if (curRows.length && !l && hasSheetHead) {
+      if (curRows[curRows.length - 1]?.length) curRows.push([]);
+    }
   }
   flush();
+  // 去掉每个表末尾多余空行
+  for (const s of sheets) {
+    while (s.rows.length && s.rows[s.rows.length - 1].length === 0) s.rows.pop();
+  }
   if (sheets.length) return sheets;
-  // CSV 文本兜底
-  const csvRows = lines.map(l => l.trim()).filter(Boolean).map(l => l.split(/[,\t]/).map(c => c.replace(/^"|"$/g, '').trim()));
+
+  // 若看起来是损坏 JSON，绝不按逗号拆分！交由 JSON 抢救器处理
+  const trimmed = String(text || '').trim();
+  if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+    const salvaged = salvageExcelJSON(trimmed);
+    if (salvaged) return salvaged;
+  }
+
+  // 纯 CSV / TSV 文本兜底
+  const csvRows = lines.map(l => l.trim()).filter(Boolean).map(l => {
+    if (l.includes('\t')) return l.split('\t').map(c => c.trim());
+    return l.split(',').map(c => c.replace(/^"|"$/g, '').trim());
+  });
   return [{ name: 'Sheet1', rows: csvRows.length ? csvRows : [['暂无数据']] }];
 }
 function mdToSlides(text, title){
@@ -1009,7 +1167,10 @@ function buildNormalizedFile(type, filename, bodyOrObj){
     if (parsed?.sheets && Array.isArray(parsed.sheets) && parsed.sheets.length) out.sheets = parsed.sheets;
     else if (Array.isArray(parsed) && parsed.length && parsed[0]?.rows) out.sheets = parsed;
     else if (Array.isArray(parsed) && parsed.length && Array.isArray(parsed[0])) out.sheets = [{ name: '数据表', rows: parsed }];
-    else out.sheets = mdTableToSheets(isObj ? JSON.stringify(bodyOrObj) : bodyOrObj);
+    else {
+      const rawTxt = isObj ? JSON.stringify(bodyOrObj) : stripFence(bodyOrObj);
+      out.sheets = mdTableToSheets(rawTxt);
+    }
   } else if (t === 'ppt') {
     const parsed = isObj ? bodyOrObj : parseJSONSafe(bodyOrObj);
     if (parsed?.slides && Array.isArray(parsed.slides) && parsed.slides.length) out.slides = parsed.slides;
@@ -1225,7 +1386,9 @@ async function buildXlsxBlob(f){
       if (cell === null || cell === undefined) return '';
       if (typeof cell === 'object') return JSON.stringify(cell);
       if (typeof cell === 'string' && cell.trim().startsWith('=')) return { f: cell.trim().slice(1) };
-      if (typeof cell === 'string' && /^-?\d+(\.\d+)?$/.test(cell.trim()) && cell.trim().length < 15) return Number(cell.trim());
+      const trimmed = typeof cell === 'string' ? cell.trim() : '';
+      // 保留带前导零（如 01）或超长编号（如 11 位手机号/12位以上学号）为文本，避免科学计数法或丢零
+      if (trimmed && /^-?(0|[1-9]\d{0,9})(\.\d+)?$/.test(trimmed)) return Number(trimmed);
       return cell;
     }));
     const ws = XLSX.utils.aoa_to_sheet(aoa);
@@ -1245,6 +1408,7 @@ async function buildXlsxBlob(f){
     used.add(finalName);
     XLSX.utils.book_append_sheet(wb, ws, finalName);
   }
+  wb.Workbook = { CalcPr: { fullCalcOnLoad: true } };
   const ab = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
   return new Blob([ab], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
 }
@@ -1854,8 +2018,52 @@ function renderFeedbackBubble(ev){
   row.scrollIntoView({ behavior: 'smooth', block: 'end' });
 }
 
-/* 从历史记录恢复（兼容未完成的记录，不会出现白屏） */
+/* 从历史记录恢复（兼容未完成的记录 + 自动修复旧版损坏的 Excel JSON 记录） */
+function healSessionRecord(rec){
+  if (!rec || !Array.isArray(rec.events)) return false;
+  let changed = false;
+  const assistantMsgs = (rec.history || []).filter(m => m.role === 'assistant' && m.content && (m.content.includes('<<<FILE') || m.content.includes('"sheets"')));
+  const delivers = rec.events.filter(e => e.type === 'deliver');
+  delivers.forEach((ev, idx) => {
+    const files = ev.files || [];
+    const hasBrokenExcel = files.some(f =>
+      f.type === 'excel' && f.sheets?.length === 1 && f.sheets[0].rows?.length === 1 &&
+      /^\s*[\{\[]/.test(String(f.sheets[0].rows[0]?.[0] || ''))
+    );
+    if (!hasBrokenExcel) return;
+    // 优先用 saved assistant 原文重新解析
+    const rawMsg = assistantMsgs[idx] || assistantMsgs[assistantMsgs.length - 1];
+    if (rawMsg) {
+      const prevPlan = state.deliverablePlan;
+      state.deliverablePlan = rec.deliverablePlan || [];
+      const fixedFiles = parseDeliverables(rawMsg.content);
+      state.deliverablePlan = prevPlan;
+      if (fixedFiles.some(f => f.type === 'excel' && (f.sheets?.[0]?.rows?.length || 0) > 1)) {
+        ev.files = fixedFiles;
+        changed = true;
+        return;
+      }
+    }
+    // 次选：从单行被逗号拆分的单元格中抢救
+    ev.files = files.map(f => {
+      if (f.type !== 'excel') return f;
+      const r0 = f.sheets?.[0]?.rows?.[0];
+      if (f.sheets?.length === 1 && f.sheets[0].rows?.length === 1 && Array.isArray(r0)) {
+        const salvaged = salvageExcelJSON(r0.join(','));
+        if (salvaged) { changed = true; return { ...f, sheets: salvaged }; }
+      }
+      return f;
+    });
+  });
+  return changed;
+}
+
 function restoreSession(rec){
+  if (healSessionRecord(rec)) {
+    const list = getSessions();
+    const idx = list.findIndex(x => x.id === rec.id);
+    if (idx >= 0) { list[idx] = rec; putSessions(list); }
+  }
   state = {
     id: rec.id,
     title: rec.title,
